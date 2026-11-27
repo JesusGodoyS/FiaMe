@@ -1,0 +1,19 @@
+ok 1 - Login: contraseñas con bcrypt, perfil de acceso y tienda dada de baja
+ok 2 - RBAC: cada perfil solo accede a sus funciones
+ok 3 - Multi-tienda: una tienda no ve ni opera clientes de otra
+ok 4 - Restricción: no se permiten compras que excedan el límite de crédito
+ok 5 - Restricción: no se permiten compras si el cliente está en mora
+ok 6 - Restricción: modalidad permitida por producto y plazo máximo
+ok 7 - Restricción: no se permiten pagos parciales
+ok 8 - Inmutabilidad: el cambio de tasa del cliente no altera compras anteriores
+ok 9 - Corte: listado con ítem de intereses por mora para deuda vencida
+ok 10 - Vista del cliente: solo lectura, sus datos, en cada tienda
+ok 11 - Auditoría: todas las operaciones quedan registradas
+ok 12 - Fechas: días entre fechas y ciclo de corte
+ok 13 - Conversión de tasas (7 decimales)
+ok 14 - Caso 1: compra en cuotas con gracia total y mora (= prueba de escritorio 7.7)
+ok 15 - Caso 2: compras a fin de mes antes y después del corte, listado de pago y mora sobre el total
+ok 16 - Caso 3: tasa efectiva TEA 20 % y mora nominal 5 % con capitalización diaria
+# tests 16
+# pass 16
+# fail 0

@@ -1,0 +1,8 @@
+node_modules/
+frontend/dist/
+e2e/test-results/
+e2e/reporte/
+.env
+*.log
+docs/GUIA_EXPOSICION.md
+

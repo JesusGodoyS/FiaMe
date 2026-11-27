@@ -1,0 +1,28 @@
+# Levanta FiaMe con PostgreSQL en local:  docker compose up --build
+# Luego abrir http://localhost:4000
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fiame
+      POSTGRES_PASSWORD: fiame
+      POSTGRES_DB: fiame
+    volumes:
+      - fiame-datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fiame"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://fiame:fiame@db:5432/fiame
+      JWT_SECRET: cambia-este-secreto
+      DEMO: "true"
+    ports:
+      - "4000:4000"
+volumes:
+  fiame-datos:

@@ -1,0 +1,118 @@
+'use strict';
+/**
+ * Pruebas de integración de la API contra PostgreSQL real (base fiame_test):
+ * reglas de negocio del enunciado, RBAC y aislamiento multi-tienda.
+ */
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || 'postgres://fiame:fiame@localhost:5432/fiame_test';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const request = require('supertest');
+const app = require('../src/app');
+const { pool } = require('../src/db');
+const { cargarDemo } = require('../db/seed');
+
+const api = request(app);
+let demo;
+const tokens = {};
+const login = async (u, p, perfil) => api.post('/api/auth/login').send({ username: u, password: p, perfil });
+const as = (who) => (req) => req.set('Authorization', `Bearer ${tokens[who]}`);
+
+test.before(async () => {
+  demo = await cargarDemo();
+  for (const [k, u, p] of [['admin', 'admin', 'Admin2026!'], ['rosa', 'rosa.bodega', 'Rosa2026!'], ['pan', 'panaderia.sm', 'Pan2026!'], ['carlos', 'carlos.ruiz', 'Cliente2026!'], ['juan', 'juan.perez', 'Cliente2026!']]) {
+    tokens[k] = (await login(u, p)).body.token;
+  }
+});
+test.after(async () => { await pool.end(); });
+
+test('Login: contraseñas con bcrypt, perfil de acceso y tienda dada de baja', async () => {
+  const hash = (await pool.query("SELECT password_hash FROM usuario WHERE username = 'rosa.bodega'")).rows[0].password_hash;
+  assert.match(hash, /^\$2[aby]\$/);
+  assert.equal((await login('rosa.bodega', 'incorrecta')).status, 401);
+  assert.equal((await login('rosa.bodega', 'Rosa2026!', 'CLIENTE')).status, 403);
+  assert.equal((await login('botica.salud', 'Botica2026!')).status, 403);
+});
+
+test('RBAC: cada perfil solo accede a sus funciones', async () => {
+  assert.equal((await as('rosa')(api.get('/api/admin/tiendas'))).status, 403);
+  assert.equal((await as('carlos')(api.get('/api/clientes'))).status, 403);
+  assert.equal((await as('admin')(api.post('/api/ventas').send({}))).status, 403);
+  assert.equal((await api.get('/api/clientes')).status, 401);
+});
+
+test('Multi-tienda: una tienda no ve ni opera clientes de otra', async () => {
+  const lista = (await as('pan')(api.get('/api/clientes'))).body;
+  assert.equal(lista.length, 1);
+  assert.equal((await as('pan')(api.get(`/api/clientes/${demo.juan.id}`))).status, 404);
+  const r = await as('pan')(api.post('/api/ventas').send({ clienteId: demo.juan.id, modalidad: 'FIN_DE_MES', items: [{ productoId: demo.P['ARR-001'], cantidad: 1 }] }));
+  assert.equal(r.status, 404);
+  // el mismo DNI puede registrarse en otra tienda (UNIQUE por tienda)
+  assert.equal(lista[0].dni, '43892109');
+});
+
+test('Restricción: no se permiten compras que excedan el límite de crédito', async () => {
+  const r = await as('rosa')(api.post('/api/ventas').send({ clienteId: demo.carlos.id, fechaHora: '2026-11-24T10:00', modalidad: 'CUOTAS', nCuotas: 3, items: [{ productoId: demo.P['COC-4H'], cantidad: 2 }] }));
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /excede el crédito disponible/);
+});
+
+test('Restricción: no se permiten compras si el cliente está en mora', async () => {
+  const r = await as('rosa')(api.post('/api/ventas').send({ clienteId: demo.pedro.id, fechaHora: '2026-11-24T10:00', modalidad: 'FIN_DE_MES', items: [{ productoId: demo.P['ARR-001'], cantidad: 1 }] }));
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /mora/);
+});
+
+test('Restricción: modalidad permitida por producto y plazo máximo', async () => {
+  const a = await as('rosa')(api.post('/api/ventas').send({ clienteId: demo.juan.id, fechaHora: '2026-11-24T10:00', modalidad: 'CUOTAS', nCuotas: 2, items: [{ productoId: demo.P['ARR-001'], cantidad: 1 }] }));
+  assert.match(a.body.error, /no se vende en cuotas/);
+  const b = await as('rosa')(api.post('/api/ventas').send({ clienteId: demo.juan.id, fechaHora: '2026-11-24T10:00', modalidad: 'CUOTAS', nCuotas: 12, items: [{ productoId: demo.P['LIC-500'], cantidad: 1 }] }));
+  assert.match(b.body.error, /Plazo fuera del máximo/);
+});
+
+test('Restricción: no se permiten pagos parciales', async () => {
+  const prev = (await as('rosa')(api.post('/api/pagos/previsualizar').send({ clienteId: demo.maria.id, fechaPago: '2026-11-26' }))).body;
+  assert.equal(prev.totalAPagar, '371.72');
+  const r = await as('rosa')(api.post('/api/pagos').send({ clienteId: demo.maria.id, fechaPago: '2026-11-26', montoRecibido: '300.00' }));
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /no se permiten pagos parciales/);
+});
+
+test('Inmutabilidad: el cambio de tasa del cliente no altera compras anteriores', async () => {
+  const ficha = (await as('rosa')(api.get(`/api/clientes/${demo.juan.id}`))).body;
+  assert.equal(ficha.tasa_interes, '0.4800000');
+  const compras = (await as('rosa')(api.get(`/api/compras?clienteId=${demo.juan.id}`))).body;
+  const det = (await as('rosa')(api.get(`/api/compras/${compras[0].id}`))).body;
+  assert.equal(det.tasa_interes, '0.3600000');
+  assert.equal(det.tea_aplicada, '0.4257609');
+  assert.deepEqual(det.cronograma.map((q) => q.cuota_mensual), ['357.38', '357.38', '357.40']);
+  // una compra nueva sí usa la nueva tasa
+  const sim = (await as('rosa')(api.post('/api/ventas/simular').send({ clienteId: demo.juan.id, fechaHora: '2026-11-24T10:00', modalidad: 'FIN_DE_MES', items: [{ productoId: demo.P['ARR-001'], cantidad: 1 }] }))).body;
+  assert.equal(sim.tea, '0.6010322');
+});
+
+test('Corte: listado con ítem de intereses por mora para deuda vencida', async () => {
+  const ecs = (await as('rosa')(api.get(`/api/estados-cuenta?clienteId=${demo.pedro.id}`))).body;
+  const nov = (await as('rosa')(api.get(`/api/estados-cuenta/${ecs[0].id}`))).body;
+  assert.equal(nov.total_vencido, '31.04');
+  assert.equal(nov.total_mora, '0.83');
+  assert.equal(nov.total_exigible, '31.87');
+  assert.equal(nov.vencidos.length, 1);
+});
+
+test('Vista del cliente: solo lectura, sus datos, en cada tienda', async () => {
+  const tiendas = (await as('carlos')(api.get('/api/mi/tiendas'))).body;
+  assert.equal(tiendas.length, 2);
+  const res = (await as('carlos')(api.get(`/api/mi/resumen?tiendaId=${tiendas.find((t) => t.nombre_comercial.startsWith('Bodega')).id}`))).body;
+  assert.equal(res.resumen.limite, '2000.00');
+  const ajeno = await as('carlos')(api.get('/api/mi/compras/1'));
+  assert.equal(ajeno.status, 404); // la compra 1 es de Juan
+  assert.equal((await as('carlos')(api.post('/api/pagos').send({}))).status, 403);
+});
+
+test('Auditoría: todas las operaciones quedan registradas', async () => {
+  const { rows } = await pool.query('SELECT accion, COUNT(*)::int n FROM auditoria GROUP BY accion');
+  const m = Object.fromEntries(rows.map((r) => [r.accion, r.n]));
+  for (const k of ['ALTA_TIENDA', 'BAJA_TIENDA', 'ALTA_PRODUCTO', 'ALTA_CLIENTE', 'REGISTRAR_VENTA', 'GENERAR_CORTE', 'REGISTRAR_PAGO', 'INICIAR_SESION']) {
+    assert.ok(m[k] > 0, `falta ${k}`);
+  }
+});

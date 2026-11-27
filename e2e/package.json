@@ -1,0 +1,15 @@
+{
+  "name": "fiame-e2e",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "LANGUAGE=es_PE LANG=es_PE.UTF-8 playwright test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
