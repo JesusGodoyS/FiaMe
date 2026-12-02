@@ -47,7 +47,7 @@ async function previsualizarCobro(db, usuario, clienteId, fechaPago) {
   const cuenta = await clienteYCuenta(db, usuario.tiendaId, clienteId);
   const partidas = await partidasExigibles(db, cuenta.cuenta_id, fechaPago);
   if (partidas.length === 0) throw rechazo('No hay deuda exigible a esta fecha');
-  return { cliente: { id: cuenta.id, nombres: cuenta.nombres, apellidos: cuenta.apellidos, dni: cuenta.dni }, fechaPago, ...serializarCobro(M.calcularCobro(partidas, fechaPago)) };
+  return { cliente: { id: cuenta.id, nombres: cuenta.nombres, apellidos: cuenta.apellidos, dni: cuenta.dni, moneda: cuenta.moneda }, moneda: cuenta.moneda, fechaPago, ...serializarCobro(M.calcularCobro(partidas, fechaPago)) };
 }
 
 async function procesarCobro(usuario, { clienteId, fechaPago, montoRecibido, medioPago, numeroOperacion }) {
@@ -90,7 +90,7 @@ async function procesarCobro(usuario, { clienteId, fechaPago, montoRecibido, med
          AND NOT EXISTS (SELECT 1 FROM cronograma_cuotas q WHERE q.compra_id = c.id AND q.estado = 'PENDIENTE')`, [cuenta.cuenta_id]);
     await registrar(db, usuario, 'REGISTRAR_PAGO', 'pago', pagoId, { clienteId, total: cobro.totalAPagar.toFixed(2), diasMora: cobro.diasMora });
     return {
-      pagoId, fechaPago, medioPago: medioPago || null,
+      pagoId, fechaPago, medioPago: medioPago || null, numeroOperacion: numeroOperacion || null, moneda: cuenta.moneda,
       moraPagada: tot('pagMora'), interesPagado: tot('pagInteres'), capitalPagado: tot('pagCapital'),
       ...serializarCobro(cobro),
     };

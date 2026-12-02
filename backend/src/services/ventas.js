@@ -6,6 +6,7 @@
  * CONGELADA), Detalle_Compra y Cronograma_Cuotas.
  */
 const { tx } = require('../db');
+const config = require('../config');
 const M = require('../finance/motor');
 const F = require('../finance/fechas');
 const { rechazo } = require('../errores');
@@ -41,6 +42,13 @@ async function cargarProductos(db, tiendaId, items) {
 }
 
 function serializar(calc, detalle, extra = {}) {
+  const cuotasArr = calc.cronograma.map((q) => q.cuotaMensual);
+  const diasInt = calc.cronograma[0]?.diasInteres || 0;
+  const interesGracia = M.r2(calc.capitalCapitalizado.minus(calc.monto));
+  const interesCuotas = M.r2(calc.cronograma.reduce((s, q) => s.plus(q.interes), M.D(0)));
+  const totalInteres = M.r2(interesGracia.plus(interesCuotas));
+  const tcea = M.tceaOperacion(calc.monto, calc.modalidad, calc.diasGracia, diasInt, cuotasArr);
+  const van = M.vanOperacion(calc.monto, calc.modalidad, calc.diasGracia, diasInt, cuotasArr, config.cokReferencialAnual);
   return {
     ...extra,
     modalidad: calc.modalidad,
@@ -48,15 +56,18 @@ function serializar(calc, detalle, extra = {}) {
     fechaCorte: calc.fechaCorte,
     fechaPagoRef: calc.fechaPagoRef,
     tea: calc.TEA.toFixed(7), tem: calc.TEM.toFixed(7), ted: calc.TED.toFixed(7), teaMora: calc.TEAmora.toFixed(7),
+    tcea: tcea.toFixed(7), tir: tcea.toFixed(7), van: van.toFixed(2),
     diasGracia: calc.diasGracia,
     capitalCapitalizado: calc.capitalCapitalizado.toFixed(2),
+    interesGracia: interesGracia.toFixed(2),
+    interesCuotas: interesCuotas.toFixed(2),
     detalle: detalle.map((d) => ({ ...d, precioUnitario: d.precioUnitario.toFixed(2), subtotal: d.subtotal.toFixed(2) })),
     cronograma: calc.cronograma.map((q) => ({
       numeroCuota: q.numeroCuota, fechaVencimiento: q.fechaVencimiento, diasInteres: q.diasInteres,
       saldoInicial: q.saldoInicial.toFixed(2), interes: q.interes.toFixed(2), amortizacion: q.amortizacion.toFixed(2),
       cuotaMensual: q.cuotaMensual.toFixed(2), saldoFinal: q.saldoFinal.toFixed(2),
     })),
-    totalInteres: calc.cronograma.reduce((s, q) => s.plus(q.interes), M.D(0)).toFixed(2),
+    totalInteres: totalInteres.toFixed(2),
     totalAPagar: calc.cronograma.reduce((s, q) => s.plus(q.cuotaMensual), M.D(0)).toFixed(2),
   };
 }
@@ -69,7 +80,10 @@ async function simularVenta(db, usuario, { clienteId, items, modalidad, nCuotas,
   const { detalle, calc } = construirVenta(cuenta, items, productos, modalidad, Number(nCuotas), fh);
   const usado = await creditoUtilizado(db, cuenta.cuenta_id);
   const disponible = M.r2(M.D(cuenta.limite_credito).minus(usado));
-  return serializar(calc, detalle, { fechaHora: fh, disponible: disponible.toFixed(2), excedeLimite: usado.plus(calc.monto).gt(cuenta.limite_credito) });
+  return serializar(calc, detalle, {
+    fechaHora: fh, moneda: cuenta.moneda, disponible: disponible.toFixed(2),
+    excedeLimite: usado.plus(calc.capitalCapitalizado).gt(cuenta.limite_credito),
+  });
 }
 
 async function registrarVentaCredito(usuario, { clienteId, items, modalidad, nCuotas, fechaHora }) {
@@ -86,11 +100,12 @@ async function registrarVentaCredito(usuario, { clienteId, items, modalidad, nCu
     // --- 2 y 3. Monto (precio crédito), plazo y cálculo financiero ---
     const productos = await cargarProductos(db, usuario.tiendaId, items);
     const { detalle, calc } = construirVenta(cuenta, items, productos, modalidad, Number(nCuotas), fh);
-    // --- 4. Límite de crédito ---
+    // --- 4. Límite de crédito (valida capital capitalizado para impedir disponible negativo) ---
     const usado = await creditoUtilizado(db, cuenta.cuenta_id);
-    if (usado.plus(calc.monto).gt(cuenta.limite_credito)) {
+    if (usado.plus(calc.capitalCapitalizado).gt(cuenta.limite_credito)) {
       const disp = M.r2(M.D(cuenta.limite_credito).minus(usado));
-      throw rechazo(`La compra (S/ ${calc.monto.toFixed(2)}) excede el crédito disponible (S/ ${disp.toFixed(2)})`);
+      const sym = cuenta.moneda === 'USD' ? 'US$' : 'S/';
+      throw rechazo(`La compra (${sym} ${calc.capitalCapitalizado.toFixed(2)} capitalizado) excede el crédito disponible (${sym} ${disp.toFixed(2)})`);
     }
     // --- 8. Persistencia: la tasa pactada queda congelada en la compra ---
     const { rows } = await db.query(
@@ -116,7 +131,7 @@ async function registrarVentaCredito(usuario, { clienteId, items, modalidad, nCu
           q.amortizacion.toFixed(2), q.cuotaMensual.toFixed(2), q.saldoFinal.toFixed(2)]);
     }
     await registrar(db, usuario, 'REGISTRAR_VENTA', 'compra', compraId, { clienteId, monto: calc.monto.toFixed(2), modalidad });
-    return serializar(calc, detalle, { compraId, fechaHora: fh });
+    return serializar(calc, detalle, { compraId, fechaHora: fh, moneda: cuenta.moneda });
   });
 }
 

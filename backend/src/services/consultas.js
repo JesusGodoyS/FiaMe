@@ -1,5 +1,7 @@
 'use strict';
 /** Consultas de solo lectura compartidas por el comerciante y la vista del cliente. */
+const config = require('../config');
+const M = require('../finance/motor');
 const { noEncontrado } = require('../errores');
 
 async function listarCompras(db, tiendaId, clienteId) {
@@ -27,12 +29,28 @@ async function detalleCompra(db, tiendaId, compraId, clienteId = null) {
     `SELECT dc.*, p.codigo, p.descripcion, p.marca, p.unidad_medida FROM detalle_compra dc JOIN producto p ON p.id = dc.producto_id
       WHERE dc.compra_id = $1 ORDER BY dc.id`, [compraId]);
   const cro = await db.query('SELECT * FROM cronograma_cuotas WHERE compra_id = $1 ORDER BY numero_cuota', [compraId]);
-  return { ...rows[0], detalle: det.rows, cronograma: cro.rows };
+  const c = rows[0];
+  const cuotasArr = cro.rows.map((q) => q.cuota_mensual);
+  const diasInt = cro.rows[0]?.dias_interes || 0;
+  const tcea = M.tceaOperacion(c.monto_financiado, c.modalidad, c.dias_gracia, diasInt, cuotasArr);
+  const van = M.vanOperacion(c.monto_financiado, c.modalidad, c.dias_gracia, diasInt, cuotasArr, config.cokReferencialAnual);
+  const interesGracia = M.r2(M.D(c.capital_capitalizado).minus(c.monto_financiado));
+  const interesCuotas = M.r2(cro.rows.reduce((s, q) => s.plus(q.interes), M.D(0)));
+  return {
+    ...c,
+    tcea_calculada: tcea.toFixed(7),
+    tir_calculada: tcea.toFixed(7),
+    van_referencial: van.toFixed(2),
+    interes_gracia: interesGracia.toFixed(2),
+    interes_total: M.r2(interesGracia.plus(interesCuotas)).toFixed(2),
+    detalle: det.rows,
+    cronograma: cro.rows,
+  };
 }
 
 async function listarEstadosCuenta(db, tiendaId, clienteId) {
   const { rows } = await db.query(
-    `SELECT ec.*, cl.id AS cliente_id, cl.nombres, cl.apellidos, cl.dni
+    `SELECT ec.*, cc.moneda, cl.id AS cliente_id, cl.nombres, cl.apellidos, cl.dni
        FROM estado_cuenta ec JOIN cuenta_credito cc ON cc.id = ec.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
       WHERE cl.tienda_id = $1 AND ($2::int IS NULL OR cl.id = $2)
       ORDER BY ec.fecha_corte DESC, cl.apellidos LIMIT 300`, [tiendaId, clienteId || null]);
@@ -41,7 +59,7 @@ async function listarEstadosCuenta(db, tiendaId, clienteId) {
 
 async function listarPagos(db, tiendaId, clienteId) {
   const { rows } = await db.query(
-    `SELECT p.*, cl.id AS cliente_id, cl.nombres, cl.apellidos, u.username AS registrado_por_usuario
+    `SELECT p.*, cc.moneda, cl.id AS cliente_id, cl.nombres, cl.apellidos, u.username AS registrado_por_usuario
        FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
        JOIN usuario u ON u.id = p.registrado_por
       WHERE cl.tienda_id = $1 AND ($2::int IS NULL OR cl.id = $2)
@@ -51,7 +69,7 @@ async function listarPagos(db, tiendaId, clienteId) {
 
 async function detallePago(db, tiendaId, pagoId, clienteId = null) {
   const { rows } = await db.query(
-    `SELECT p.*, cl.id AS cliente_id, cl.nombres, cl.apellidos, cl.dni
+    `SELECT p.*, cc.moneda, cl.id AS cliente_id, cl.nombres, cl.apellidos, cl.dni
        FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
       WHERE p.id = $1 AND cl.tienda_id = $2 AND ($3::int IS NULL OR cl.id = $3)`, [pagoId, tiendaId, clienteId]);
   if (!rows[0]) throw noEncontrado('Pago no encontrado');

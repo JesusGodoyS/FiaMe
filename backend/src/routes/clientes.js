@@ -6,6 +6,7 @@ const config = require('../config');
 const { query, tx } = require('../db');
 const V = require('../validar');
 const F = require('../finance/fechas');
+const M = require('../finance/motor');
 const { conflicto, noEncontrado, rechazo } = require('../errores');
 const { registrar } = require('../auditoria');
 const { clienteYCuenta, resumenLinea } = require('../services/cuentas');
@@ -34,6 +35,11 @@ function datosCliente(b) {
   // Si la tasa es nominal la capitalización es obligatoria (por defecto diaria = 1 día).
   c.capDias = c.tipoTasa === 'NOMINAL' ? V.entero(b.capDias || 1, 'capDias', 'La capitalización', 1, 360) : null;
   c.capDiasMora = c.tipoTasaMora === 'NOMINAL' ? V.entero(b.capDiasMora || 1, 'capDiasMora', 'La capitalización moratoria', 1, 360) : null;
+  // Validación del tope máximo BCRP parametrizable (Art. 1243 C.C.).
+  const teaComp = M.convertirTasas(c.tipoTasa, c.tasaInteres, M.BASE_ANIO, c.capDias).TEA;
+  const teaMora = M.convertirTasas(c.tipoTasaMora, c.tasaMora, M.BASE_ANIO, c.capDiasMora).TEA;
+  V.validarTopeBcrp(teaComp, 'tasaInteres', 'La tasa compensatoria', config.topeTeaCompensatoria);
+  V.validarTopeBcrp(teaMora, 'tasaMora', 'La tasa moratoria', config.topeTeaMoratoria);
   if (!c.consentimiento) throw rechazo('Debe registrar el consentimiento del cliente para el tratamiento de sus datos (Ley 29733)', 'consentimientoDatos');
   if (c.diaCorte === c.diaPago) throw rechazo('El día de pago debe ser distinto del día de corte', 'diaPago');
   return c;

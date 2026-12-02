@@ -9,17 +9,19 @@ const MEDIOS = { EFECTIVO: 'Efectivo', YAPE: 'Yape', PLIN: 'Plin', TRANSFERENCIA
 
 /** Comprobante de pago con la imputación por prelación. */
 export function PagoVista({ p }) {
+  const numOp = p.numero_operacion || p.numeroOperacion;
+  const mon = p.moneda || 'PEN';
   return (
     <PantallaCtx.Provider value="pago">
       <div className="card">
         <div className="row"><h2 style={{ margin: 0 }}>Comprobante de pago N.º {String(p.id || p.pagoId).padStart(6, '0')}</h2><span className="spacer" /><Badge tipo="b-ok">Pagado</Badge></div>
-        <p className="muted">{p.nombres} {p.apellidos} · pagado el {fecha(p.fecha_pago_real || p.fechaPago)}{p.medio_pago || p.medioPago ? ` · ${MEDIOS[p.medio_pago || p.medioPago]}` : ''}{p.numero_operacion ? ` · Op. ${p.numero_operacion}` : ''}</p>
+        <p className="muted">{p.nombres} {p.apellidos} · pagado el {fecha(p.fecha_pago_real || p.fechaPago)}{p.medio_pago || p.medioPago ? ` · ${MEDIOS[p.medio_pago || p.medioPago]}` : ''}{numOp ? ` · Op. ${numOp}` : ''}</p>
         <div className="prel">
-          <div><span className="n n1">1.º</span><span>Interés por atraso<br /><b>{dinero(p.mora_pagada ?? p.moraPagada)}</b></span></div>
-          <div><span className="n n2">2.º</span><span>Interés del crédito<br /><b>{dinero(p.interes_pagado ?? p.interesPagado)}</b></span></div>
-          <div><span className="n n3">3.º</span><span>Monto de las compras<br /><b>{dinero(p.capital_pagado ?? p.capitalPagado)}</b></span></div>
+          <div><span className="n n1">1.º</span><span>Interés por atraso<br /><b>{dinero(p.mora_pagada ?? p.moraPagada, mon)}</b></span></div>
+          <div><span className="n n2">2.º</span><span>Interés del crédito<br /><b>{dinero(p.interes_pagado ?? p.interesPagado, mon)}</b></span></div>
+          <div><span className="n n3">3.º</span><span>Monto de las compras<br /><b>{dinero(p.capital_pagado ?? p.capitalPagado, mon)}</b></span></div>
         </div>
-        <div className="row mt"><span className="spacer" /><span style={{ fontSize: 15 }}>Total pagado:&nbsp;</span><b style={{ fontSize: 24, color: 'var(--primary)' }}>{dinero(p.monto_total_pagado ?? p.totalAPagar)}</b></div>
+        <div className="row mt"><span className="spacer" /><span style={{ fontSize: 15 }}>Total pagado:&nbsp;</span><b style={{ fontSize: 24, color: 'var(--primary)' }}>{dinero(p.monto_total_pagado ?? p.totalAPagar, mon)}</b></div>
       </div>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <h3 className="row" style={{ padding: '16px 18px 0', gap: 6 }}>Imputación por partida <Tip texto={ayuda('pagos', 'desglose')} /></h3>
@@ -92,10 +94,10 @@ export function RegistrarPago() {
           <h3 className="row mt" style={{ gap: 6 }}>¿Cómo se aplica este pago?</h3>
           <table>
             <tbody>
-              <tr><td><span className="n n1" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>1.º</span></td><td><b>Interés por atraso</b> <Tip texto={ayuda('pago', 'mora')} /><div className="muted" style={{ fontSize: 12 }}>{prev.diasMora} días de atraso con la tasa moratoria de cada compra</div></td><td className="num" style={{ color: 'var(--bad)', fontWeight: 700 }}>{dinero(prev.totalMora)}</td></tr>
-              <tr><td><span className="n n2" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>2.º</span></td><td><b>Interés del crédito</b> <Tip texto={ayuda('pago', 'interes')} /></td><td className="num"><b>{dinero(prev.totalInteres)}</b></td></tr>
-              <tr><td><span className="n n3" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>3.º</span></td><td><b>Monto de las compras</b> <Tip texto={ayuda('pago', 'capital')} /></td><td className="num"><b>{dinero(prev.totalCapital)}</b></td></tr>
-              <tr className="total"><td /><td>Total a pagar <Tip texto={ayuda('pago', 'total')} /></td><td className="num" style={{ fontSize: 20, color: 'var(--primary)' }}>{dinero(prev.totalAPagar)}</td></tr>
+              <tr><td><span className="n n1" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>1.º</span></td><td><b>Interés por atraso</b> <Tip texto={ayuda('pago', 'mora')} /><div className="muted" style={{ fontSize: 12 }}>{prev.diasMora} días de atraso con la tasa moratoria de cada compra</div></td><td className="num" style={{ color: 'var(--bad)', fontWeight: 700 }}>{dinero(prev.totalMora, prev.moneda)}</td></tr>
+              <tr><td><span className="n n2" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>2.º</span></td><td><b>Interés del crédito</b> <Tip texto={ayuda('pago', 'interes')} /></td><td className="num"><b>{dinero(prev.totalInteres, prev.moneda)}</b></td></tr>
+              <tr><td><span className="n n3" style={{ display: 'inline-grid', width: 28, height: 28, borderRadius: '50%', placeItems: 'center' }}>3.º</span></td><td><b>Monto de las compras</b> <Tip texto={ayuda('pago', 'capital')} /></td><td className="num"><b>{dinero(prev.totalCapital, prev.moneda)}</b></td></tr>
+              <tr className="total"><td /><td>Total a pagar <Tip texto={ayuda('pago', 'total')} /></td><td className="num" style={{ fontSize: 20, color: 'var(--primary)' }}>{dinero(prev.totalAPagar, prev.moneda)}</td></tr>
             </tbody>
           </table>
           <details className="mt"><summary className="muted">Ver detalle por partida ({prev.detalle.length})</summary>
@@ -104,7 +106,7 @@ export function RegistrarPago() {
             </table>
           </details>
           <div className="grid g3 mt">
-            <Field id="montoRecibido" label="Monto recibido (S/)" requerido error={E.montoRecibido} tipLado="der"><input id="montoRecibido" inputMode="decimal" value={v.montoRecibido} onChange={f.set('montoRecibido')} placeholder={prev.totalAPagar} /></Field>
+            <Field id="montoRecibido" label={`Monto recibido (${prev.moneda === 'USD' ? 'US$' : 'S/'})`} requerido error={E.montoRecibido} tipLado="abajo"><input id="montoRecibido" inputMode="decimal" value={v.montoRecibido} onChange={f.set('montoRecibido')} placeholder={prev.totalAPagar} /></Field>
             <Field id="medioPago" label="Medio de pago"><select id="medioPago" value={v.medioPago} onChange={f.set('medioPago')}>{Object.entries(MEDIOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>
             <Field id="numeroOperacion" label="N.º de operación" error={E.numeroOperacion}><input id="numeroOperacion" value={v.numeroOperacion} onChange={f.set('numeroOperacion')} disabled={v.medioPago === 'EFECTIVO'} /></Field>
           </div>
@@ -129,7 +131,7 @@ export function Pagos() {
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table><thead><tr><th>Fecha</th><th>Cliente</th><th className="num">Días mora</th><th className="num">1.º Mora</th><th className="num">2.º Interés</th><th className="num">3.º Capital</th><th className="num">Total</th><th>Medio</th></tr></thead>
           <tbody>{lista.map((p) => (
-            <tr key={p.id} className="clic" onClick={() => nav(`/negocio/pagos/${p.id}`)}><td>{fecha(p.fecha_pago_real)}</td><td>{p.apellidos}, {p.nombres}</td><td className="num">{p.dias_mora}</td><td className="num">{p.mora_pagada}</td><td className="num">{p.interes_pagado}</td><td className="num">{p.capital_pagado}</td><td className="num"><b>{dinero(p.monto_total_pagado)}</b></td><td>{MEDIOS[p.medio_pago] || '—'}</td></tr>
+            <tr key={p.id} className="clic" onClick={() => nav(`/negocio/pagos/${p.id}`)}><td>{fecha(p.fecha_pago_real)}</td><td>{p.apellidos}, {p.nombres}</td><td className="num">{p.dias_mora}</td><td className="num">{p.mora_pagada}</td><td className="num">{p.interes_pagado}</td><td className="num">{p.capital_pagado}</td><td className="num"><b>{dinero(p.monto_total_pagado, p.moneda)}</b></td><td>{MEDIOS[p.medio_pago] || '—'}</td></tr>
           ))}</tbody>
         </table>
       </div>

@@ -3,11 +3,12 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
+const config = require('./config');
 const { autenticar, requiereRol } = require('./middleware/auth');
 const { ErrorNegocio } = require('./errores');
 
 const app = express();
-app.use(cors());
+app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/salud', (req, res) => res.json({ ok: true, app: 'FiaMe', version: '1.0.0' }));

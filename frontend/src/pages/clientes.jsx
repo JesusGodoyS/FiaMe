@@ -20,7 +20,7 @@ export function Clientes() {
       <div className="card">
         <div className="grid g3">
           <Field id="q" label="Buscar" className="span2"><input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI o nombre" /></Field>
-          <Field id="situacion" label="Situación" tipLado="izq">
+          <Field id="situacion" label="Situación" tipLado="abajo">
             <select id="situacion" value={situacion} onChange={(e) => setSituacion(e.target.value)}>
               <option value="TODAS">Todas</option>{Object.entries(SITUACION).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
             </select>
@@ -149,7 +149,7 @@ export function ClienteFicha() {
             <Field id="tasaMora" label="Tasa moratoria anual (%)" requerido error={E.tasaMora}><input id="tasaMora" inputMode="decimal" value={v.tasaMora} onChange={f.set('tasaMora')} placeholder="36" /></Field>
             <Field id="capDiasMora" label="Capitalización moratoria (días)" requerido={v.tipoTasaMora === 'NOMINAL'} error={E.capDiasMora}>
               <select id="capDiasMora" value={v.capDiasMora} disabled={v.tipoTasaMora !== 'NOMINAL'} onChange={f.set('capDiasMora')}>
-                {[[1, 'Diaria (1)'], [30, 'Mensual (30)'], [360, 'Anual (360)']].map(([d, t]) => <option key={d} value={d}>{t}</option>)}
+                {[[1, 'Diaria (1)'], [15, 'Quincenal (15)'], [30, 'Mensual (30)'], [60, 'Bimestral (60)'], [90, 'Trimestral (90)'], [180, 'Semestral (180)'], [360, 'Anual (360)']].map(([d, t]) => <option key={d} value={d}>{t}</option>)}
               </select>
             </Field>
             <Field id="teaMora" label="TEA moratoria (calculada)"><input id="teaMora" readOnly value={teaMora == null ? '' : `${(teaMora * 100).toFixed(5)} %`} /></Field>
@@ -158,6 +158,9 @@ export function ClienteFicha() {
             <Field id="horaCorte" label="Hora de corte" requerido error={E.horaCorte}><input id="horaCorte" type="time" value={v.horaCorte} onChange={f.set('horaCorte')} /></Field>
             <Field id="diaPago" label="Día de pago" requerido error={E.diaPago} tipLado="der"><input id="diaPago" type="number" min={1} max={28} value={v.diaPago} onChange={f.set('diaPago')} /></Field>
           </div>
+          {tea != null && tea > 0.16 && (
+            <Alerta tipo="warn">Referencia legal (Art. 1243 C.C. / Circular N.° 021-2007-BCRP): la TEA ingresada ({(tea * 100).toFixed(2)} %) supera la TAMN referencial (~16 %) para operaciones ajenas al sistema financiero; el sistema bloquea automáticamente cualquier TEA superior al tope BCRP parametrizado (113.21 % por defecto).</Alerta>
+          )}
         </div>
         <Alerta tipo="bad">{f.error}</Alerta>
         <div className="row"><span className="spacer" /><Link className="btn btn-light" to="/negocio/clientes">Volver</Link><button className="btn-primary">{id ? 'Guardar cambios' : 'Registrar cliente'}</button></div>
@@ -167,13 +170,13 @@ export function ClienteFicha() {
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <h3 style={{ padding: '16px 18px 0' }}>Compras</h3>
             <table><thead><tr><th>Fecha</th><th>Modalidad</th><th>Tasa congelada</th><th className="num">Monto</th></tr></thead>
-              <tbody>{historial.compras.map((c) => (<tr key={c.id} className="clic" onClick={() => nav(`/negocio/compras/${c.id}`)}><td>{fecha(c.fecha_hora)}</td><td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.n_cuotas})` : ''}</td><td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td className="num">{dinero(c.monto_financiado)}</td></tr>))}</tbody>
+              <tbody>{historial.compras.map((c) => (<tr key={c.id} className="clic" onClick={() => nav(`/negocio/compras/${c.id}`)}><td>{fecha(c.fecha_hora)}</td><td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.n_cuotas})` : ''}</td><td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td className="num">{dinero(c.monto_financiado, c.moneda)}</td></tr>))}</tbody>
             </table>
           </div>
           <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
             <h3 style={{ padding: '16px 18px 0' }}>Estados de cuenta</h3>
             <table><thead><tr><th>Corte</th><th>Pago</th><th className="num">Total</th><th>Estado</th></tr></thead>
-              <tbody>{historial.estados.map((e) => (<tr key={e.id} className="clic" onClick={() => nav(`/negocio/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td className="num">{dinero(e.total_exigible)}</td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>))}</tbody>
+              <tbody>{historial.estados.map((e) => (<tr key={e.id} className="clic" onClick={() => nav(`/negocio/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td className="num">{dinero(e.total_exigible, e.moneda)}</td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>))}</tbody>
             </table>
           </div>
         </div>

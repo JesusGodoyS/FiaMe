@@ -122,12 +122,14 @@ Resultados verificados al céntimo:
 |---|---|
 | Base 360 / mes 30, tasas de 7 decimales, montos de 2 decimales | `backend/src/finance/motor.js` (constantes y `r2`/`r7`) |
 | Conversión nominal o efectiva → TEA, TEM, TED | `motor.js` → `convertirTasas` |
+| Validación de tope máximo BCRP parametrizable (Art. 1243 C.C.) | `validar.js` → `validarTopeBcrp`, `config.js`, `routes/clientes.js` |
 | Método francés vencido con gracia total capitalizada | `motor.js` → `generarPlanCuotasFrances` |
+| Indicadores de rentabilidad (TCEA/TIR, VAN) y flujo de caja proyectado | `motor.js` → `tceaOperacion`, `vanOperacion`, `proyectarFlujoCaja`; `routes/operaciones.js`; `Inicio.jsx`, `Venta.jsx`, `compras.jsx` |
 | Fin de mes: corte con fecha y hora, días exactos | `motor.js` → `determinarCiclo`, `calcularVentaCredito` |
-| Bloqueo por límite y por mora | `services/ventas.js` |
+| Bloqueo por límite (capital capitalizado) y por mora | `services/ventas.js` |
 | Tasa congelada en cada compra | `services/ventas.js` (INSERT en `compra`) y `db/schema.sql` |
 | Listado de pago en la fecha de corte, con mora | `services/corte.js` y `motor.js` → `calcularListadoPago` |
 | Sin pagos parciales; prelación mora → interés → capital | `services/pagos.js`, `motor.js` → `validarMontoPago`, `imputarPrelacion` |
-| Multi-tienda, login y perfiles | `middleware/auth.js`, `routes/*.js` (filtro por `tienda_id`) |
+| Multi-tienda, multimoneda (PEN/USD), login y perfiles | `middleware/auth.js`, `routes/*.js`, `frontend/src/formato.js` |
 | Ayuda en cada campo | `frontend/src/ayuda.js`, `frontend/src/ui/ui.jsx` |
 | Registro de operaciones | `backend/src/auditoria.js` (tabla `auditoria`) |

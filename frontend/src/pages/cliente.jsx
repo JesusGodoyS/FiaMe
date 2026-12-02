@@ -22,7 +22,7 @@ function SelectorTienda({ t }) {
   return (
     <PantallaCtx.Provider value="miResumen">
       <div style={{ minWidth: 260 }}>
-        <Field id="tienda" label="Tienda" sinTextoBajo tipLado="izq">
+        <Field id="tienda" label="Tienda" sinTextoBajo tipLado="abajo">
           <select id="tienda" value={t.tienda} onChange={(e) => t.setTienda(e.target.value)}>{t.tiendas.map((x) => <option key={x.id} value={x.id}>{x.nombre_comercial}</option>)}</select>
         </Field>
       </div>
@@ -50,7 +50,7 @@ export function MiResumen() {
             <div className="kpi">
               <div className="k">Último estado de cuenta <Tip texto={ayuda('miResumen', 'proximoPago')} /></div>
               {r.ultimoEstadoCuenta ? (<>
-                <div className="v" style={{ fontSize: 28 }}>{dinero(r.ultimoEstadoCuenta.total_exigible)}</div>
+                <div className="v" style={{ fontSize: 28 }}>{dinero(r.ultimoEstadoCuenta.total_exigible, r.cliente.moneda)}</div>
                 <div className="s">Pagar hasta el {fecha(r.ultimoEstadoCuenta.fecha_pago_esperada)} · <Badge tipo={r.ultimoEstadoCuenta.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{r.ultimoEstadoCuenta.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></div>
                 <div className="mt"><Link className="btn btn-primary btn-sm" to={`/mi/estados/${r.ultimoEstadoCuenta.id}`}>Ver detalle</Link></div>
               </>) : <div className="s mt">Aún no tienes estados de cuenta.</div>}
@@ -84,7 +84,7 @@ export function MisEstados() {
       <Encabezado titulo="Mis estados de cuenta" sub="Listados de pago de cada ciclo."><SelectorTienda t={t} /></Encabezado>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table><thead><tr><th>Corte</th><th>Pagar hasta</th><th className="num">Compras</th><th className="num">Intereses</th><th className="num">Total</th><th>Estado</th></tr></thead>
-          <tbody>{lista.map((e) => <tr key={e.id} className="clic" onClick={() => nav(`/mi/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td className="num">{e.total_capital}</td><td className="num">{e.total_interes}</td><td className="num"><b>{dinero(e.total_exigible)}</b></td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>)}</tbody>
+          <tbody>{lista.map((e) => <tr key={e.id} className="clic" onClick={() => nav(`/mi/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td className="num">{e.total_capital}</td><td className="num">{e.total_interes}</td><td className="num"><b>{dinero(e.total_exigible, e.moneda)}</b></td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>)}</tbody>
         </table>
       </div>
     </PantallaCtx.Provider>
@@ -116,7 +116,7 @@ export function MisCompras() {
       <Encabezado titulo="Mis compras" sub="Compras fiadas con su plan de pagos."><SelectorTienda t={t} /></Encabezado>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table><thead><tr><th>Fecha</th><th>Productos</th><th><span className="thw">Modalidad <Tip texto={ayuda('misCompras', 'modalidad')} abajo /></span></th><th className="num">Monto</th><th><span className="thw">Estado <Tip texto={ayuda('misCompras', 'estado')} abajo /></span></th></tr></thead>
-          <tbody>{lista.map((c) => <tr key={c.id} className="clic" onClick={() => nav(`/mi/compras/${c.id}`)}><td>{fechaHora(c.fecha_hora)}</td><td className="muted" style={{ fontSize: 12 }}>{c.productos}</td><td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.cuotas_pagadas}/${c.n_cuotas})` : ''}</td><td className="num"><b>{dinero(c.monto_financiado)}</b></td><td><Badge tipo={c.estado === 'CANCELADA' ? 'b-ok' : 'b-info'}>{c.estado === 'CANCELADA' ? 'Cancelada' : 'Vigente'}</Badge></td></tr>)}</tbody>
+          <tbody>{lista.map((c) => <tr key={c.id} className="clic" onClick={() => nav(`/mi/compras/${c.id}`)}><td>{fechaHora(c.fecha_hora)}</td><td className="muted" style={{ fontSize: 12 }}>{c.productos}</td><td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.cuotas_pagadas}/${c.n_cuotas})` : ''}</td><td className="num"><b>{dinero(c.monto_financiado, c.moneda)}</b></td><td><Badge tipo={c.estado === 'CANCELADA' ? 'b-ok' : 'b-info'}>{c.estado === 'CANCELADA' ? 'Cancelada' : 'Vigente'}</Badge></td></tr>)}</tbody>
         </table>
       </div>
     </PantallaCtx.Provider>
@@ -148,7 +148,7 @@ export function MisPagos() {
       <Encabezado titulo="Mis pagos" sub="Pagos realizados y cómo se aplicaron."><SelectorTienda t={t} /></Encabezado>
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <table><thead><tr><th>Fecha</th><th className="num">Días de atraso</th><th className="num">1.º Mora</th><th className="num">2.º Interés</th><th className="num">3.º Capital</th><th className="num"><span className="thw">Total <Tip texto={ayuda('misPagos', 'desglose')} abajo /></span></th></tr></thead>
-          <tbody>{lista.map((p) => <tr key={p.id} className="clic" onClick={() => nav(`/mi/pagos/${p.id}`)}><td>{fecha(p.fecha_pago_real)}</td><td className="num">{p.dias_mora}</td><td className="num">{p.mora_pagada}</td><td className="num">{p.interes_pagado}</td><td className="num">{p.capital_pagado}</td><td className="num"><b>{dinero(p.monto_total_pagado)}</b></td></tr>)}</tbody>
+          <tbody>{lista.map((p) => <tr key={p.id} className="clic" onClick={() => nav(`/mi/pagos/${p.id}`)}><td>{fecha(p.fecha_pago_real)}</td><td className="num">{p.dias_mora}</td><td className="num">{p.mora_pagada}</td><td className="num">{p.interes_pagado}</td><td className="num">{p.capital_pagado}</td><td className="num"><b>{dinero(p.monto_total_pagado, p.moneda)}</b></td></tr>)}</tbody>
         </table>
       </div>
     </PantallaCtx.Provider>

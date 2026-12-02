@@ -116,3 +116,22 @@ test('Auditoría: todas las operaciones quedan registradas', async () => {
     assert.ok(m[k] > 0, `falta ${k}`);
   }
 });
+
+test('Tope BCRP, TCEA/VAN en compra y flujo de caja proyectado en dashboard', async () => {
+  // Rechaza tasa abusiva por encima del tope BCRP configurado
+  const rTope = await as('rosa')(api.post('/api/clientes').send({
+    dni: '99887766', nombres: 'Test', apellidos: 'Tope', consentimientoDatos: true,
+    moneda: 'PEN', limiteCredito: '500', maxMeses: 6, tipoTasa: 'EFECTIVA', tasaInteres: '250',
+    tipoTasaMora: 'EFECTIVA', tasaMora: '36', diaCorte: 20, horaCorte: '23:59', diaPago: 26,
+  }));
+  assert.equal(rTope.status, 400);
+  assert.match(rTope.body.error, /tope máximo BCRP/);
+  // Detalle de compra expone TCEA/TIR y VAN referencial
+  const compras = (await as('rosa')(api.get(`/api/compras?clienteId=${demo.juan.id}`))).body;
+  const det = (await as('rosa')(api.get(`/api/compras/${compras[0].id}`))).body;
+  assert.equal(det.tcea_calculada, '0.4258348');
+  assert.ok(Number(det.van_referencial) > 0);
+  // Dashboard expone flujo de caja proyectado de la cartera
+  const dash = (await as('rosa')(api.get('/api/dashboard?fecha=2026-11-25'))).body;
+  assert.ok(dash.flujoCaja && Array.isArray(dash.flujoCaja.meses) && dash.flujoCaja.meses.length > 0);
+});

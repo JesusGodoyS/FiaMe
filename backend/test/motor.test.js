@@ -7,6 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../src/finance/motor');
 const F = require('../src/finance/fechas');
+const V = require('../src/validar');
+const config = require('../src/config');
 
 const fx = (d, n = 2) => M.D(d).toFixed(n);
 
@@ -116,4 +118,34 @@ test('Caso 3: tasa efectiva TEA 20 % y mora nominal 5 % con capitalización diar
   const cobro = M.calcularCobro([{ ...v.cronograma[0], teaMora: v.TEAmora }], '2026-10-31');
   assert.equal(fx(cobro.totalMora), '0.24');
   assert.equal(fx(cobro.totalAPagar), '345.75');
+  const tcea3 = M.tceaOperacion(M.D(1000), 'CUOTAS', v.diasGracia, 30, v.cronograma.map((x) => x.cuotaMensual));
+  assert.equal(fx(tcea3, 7), '0.2000439');
+});
+
+test('Indicadores de rentabilidad (TCEA/TIR, VAN), flujo de caja proyectado y tope BCRP', () => {
+  // TCEA y VAN en cuotas (Caso 1) y fin de mes
+  const v1 = M.calcularVentaCredito({ monto: '1000', modalidad: 'CUOTAS', nCuotas: 3, fechaHoraCompra: '2026-09-15T10:00', cuenta: cuentaCaso12 });
+  const cuotas1 = v1.cronograma.map((x) => x.cuotaMensual);
+  assert.equal(fx(M.tceaOperacion(v1.monto, 'CUOTAS', v1.diasGracia, 30, cuotas1), 7), '0.4258348');
+  const van1 = M.vanOperacion(v1.monto, 'CUOTAS', v1.diasGracia, 30, cuotas1, 0.15);
+  assert.ok(van1.gt(0), `VAN positivo esperado al COK 15 %, obtenido ${van1}`);
+  // Interés total en cuotas incluye gracia capitalizada + intereses de cuotas (caso Fig. 12: 199 -> 207.50 -> 25.32)
+  const cuenta48 = { ...cuentaCaso12, tasa_interes: '0.48' };
+  const v48 = M.calcularVentaCredito({ monto: '199', modalidad: 'CUOTAS', nCuotas: 3, fechaHoraCompra: '2026-11-24T10:00', cuenta: cuenta48 });
+  const intGracia = v48.capitalCapitalizado.minus(v48.monto);
+  const intCuotas = v48.cronograma.reduce((s, q) => s.plus(q.interes), M.D(0));
+  assert.equal(fx(intGracia), '8.50');
+  assert.equal(fx(intCuotas), '16.82');
+  assert.equal(fx(intGracia.plus(intCuotas)), '25.32');
+  // Proyección de flujo de caja
+  const fc = M.proyectarFlujoCaja(v1.cronograma.map((q) => ({ ...q, moneda: 'PEN' })), '2026-09-15', 0.15);
+  assert.equal(fc.meses.length, 3);
+  assert.equal(fc.totalCapital, '1010.90');
+  assert.equal(fc.totalInteres, '61.26');
+  assert.equal(fc.totalPorCobrar, '1072.16');
+  // Validación exacta de tasas con Decimal y tope BCRP parametrizable
+  assert.equal(V.tasaPorcentaje('36', 'tasaInteres', 'Tasa'), '0.3600000');
+  assert.throws(() => V.tasaPorcentaje('0.0000001', 'tasaInteres', 'Tasa'));
+  assert.doesNotThrow(() => V.validarTopeBcrp('0.6010322', 'tasaInteres', 'La tasa compensatoria', config.topeTeaCompensatoria));
+  assert.throws(() => V.validarTopeBcrp('2.5000000', 'tasaInteres', 'La tasa compensatoria', config.topeTeaCompensatoria), /tope máximo BCRP/);
 });

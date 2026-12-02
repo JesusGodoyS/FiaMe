@@ -13,6 +13,8 @@ export function CompraVista({ c }) {
         <Dato id="tea" label="TEA aplicada" valor={c.tea_aplicada} />
         <Dato id="tem" label="TEM aplicada" valor={c.tem_aplicada} />
         <Dato id="teaMora" label="TEA moratoria" valor={c.tea_mora_aplicada} />
+        {c.tcea_calculada && <Dato id="tcea" label="TCEA / TIR anual" valor={c.tcea_calculada} />}
+        {c.van_referencial != null && <Dato id="van" label="VAN (COK 15 %)" valor={dinero(c.van_referencial, c.moneda)} />}
         <Dato id="gracia" label={c.modalidad === 'CUOTAS' ? 'Días de gracia total' : 'Fecha de pago'} valor={c.modalidad === 'CUOTAS' ? c.dias_gracia : fecha(c.fecha_pago_ref)} />
         <Dato id="capital" label="Capital (con gracia capitalizada)" valor={dinero(c.capital_capitalizado, c.moneda)} />
         <div className="kpi"><div className="k">Modalidad</div><div className="v" style={{ fontSize: 18 }}>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` · ${c.n_cuotas} cuotas` : ''}</div><div className="s">Pago de referencia {fecha(c.fecha_pago_ref)}</div></div>
@@ -22,7 +24,7 @@ export function CompraVista({ c }) {
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <h3 style={{ padding: '16px 18px 0' }}>Productos</h3>
           <table><thead><tr><th>Producto</th><th className="num">Cant.</th><th className="num">Precio crédito</th><th className="num">Subtotal</th></tr></thead>
-            <tbody>{c.detalle.map((d) => <tr key={d.id}><td>{d.descripcion}<div className="muted" style={{ fontSize: 12 }}>{d.marca} · {UNIDADES[d.unidad_medida]}</div></td><td className="num">{d.cantidad}</td><td className="num">{dinero(d.precio_unitario)}</td><td className="num">{dinero(d.subtotal)}</td></tr>)}
+            <tbody>{c.detalle.map((d) => <tr key={d.id}><td>{d.descripcion}<div className="muted" style={{ fontSize: 12 }}>{d.marca} · {UNIDADES[d.unidad_medida]}</div></td><td className="num">{d.cantidad}</td><td className="num">{dinero(d.precio_unitario, c.moneda)}</td><td className="num">{dinero(d.subtotal, c.moneda)}</td></tr>)}
               <tr className="total"><td colSpan={3}>Monto financiado</td><td className="num">{dinero(c.monto_financiado, c.moneda)}</td></tr></tbody>
           </table>
         </div>
@@ -75,7 +77,7 @@ export function Compras() {
         <table><thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Productos</th><th>Modalidad</th><th>Tasa congelada</th><th className="num">Monto</th><th>Estado</th></tr></thead>
           <tbody>{lista.map((c) => (
             <tr key={c.id} className="clic" onClick={() => nav(`/negocio/compras/${c.id}`)}><td>{fechaHora(c.fecha_hora)}</td><td>{c.apellidos}, {c.nombres}</td><td className="muted" style={{ fontSize: 12, maxWidth: 280 }}>{c.productos}</td>
-              <td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.cuotas_pagadas}/${c.n_cuotas})` : ''}</td><td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td className="num"><b>{dinero(c.monto_financiado)}</b></td>
+              <td>{MODALIDAD[c.modalidad]}{c.modalidad === 'CUOTAS' ? ` (${c.cuotas_pagadas}/${c.n_cuotas})` : ''}</td><td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td className="num"><b>{dinero(c.monto_financiado, c.moneda)}</b></td>
               <td><Badge tipo={c.estado === 'CANCELADA' ? 'b-ok' : 'b-info'}>{c.estado === 'CANCELADA' ? 'Cancelada' : 'Vigente'}</Badge></td></tr>
           ))}</tbody>
         </table>

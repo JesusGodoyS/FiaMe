@@ -37,8 +37,34 @@ export default function Inicio() {
                 <Link className="btn btn-light btn-sm" to="/negocio/pago">Registrar pago</Link>
                 <Link className="btn btn-light btn-sm" to="/negocio/estados">Estados de cuenta</Link>
               </div>
+              {d.porMoneda && d.porMoneda.length > 1 && (
+                <p className="muted mt" style={{ fontSize: 12 }}>Cartera por moneda: {d.porMoneda.map((m) => `${m.moneda} ${dinero(m.cartera, m.moneda)}`).join(' · ')}</p>
+              )}
             </div>
           </div>
+          {d.flujoCaja && d.flujoCaja.meses.length > 0 && (
+            <div className="card mt" style={{ padding: 0, overflow: 'hidden' }}>
+              <div className="row" style={{ padding: '16px 18px 0', gap: 6 }}>
+                <h2 style={{ margin: 0 }}>Proyección de flujo de caja (cobranza futura)</h2>
+                <Tip texto={ayuda('inicio', 'flujoCaja')} />
+                <span className="spacer" />
+                <span className="muted" style={{ fontSize: 12.5 }}>VAN cartera (COK 15 %): <b>{dinero(d.flujoCaja.vanCartera)}</b></span>
+              </div>
+              <table className="mt">
+                <thead><tr><th>Mes</th><th>Moneda</th><th className="num">Cuotas</th><th className="num">Capital</th><th className="num">Interés</th><th className="num">Flujo proyectado</th></tr></thead>
+                <tbody>
+                  {d.flujoCaja.meses.map((m) => (
+                    <tr key={`${m.mes}-${m.moneda}`}>
+                      <td className="mono">{m.mes}</td><td>{m.moneda}</td><td className="num">{m.cuotas}</td>
+                      <td className="num">{dinero(m.capital, m.moneda)}</td><td className="num">{dinero(m.interes, m.moneda)}</td>
+                      <td className="num"><b>{dinero(m.total, m.moneda)}</b></td>
+                    </tr>
+                  ))}
+                  <tr className="total"><td colSpan={3}>TOTAL PROYECTADO</td><td className="num">{dinero(d.flujoCaja.totalCapital)}</td><td className="num">{dinero(d.flujoCaja.totalInteres)}</td><td className="num">{dinero(d.flujoCaja.totalPorCobrar)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
     </PantallaCtx.Provider>

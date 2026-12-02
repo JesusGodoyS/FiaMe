@@ -25,13 +25,13 @@ async function generarEstadoCuentaCorte(db, usuario, clienteId, fechaCorte) {
   let fechaPagoEsperada = F.fechaDelDia(y, m, cuenta.dia_pago);
   if (fechaPagoEsperada <= corte) fechaPagoEsperada = F.sumarMeses(fechaPagoEsperada, 1, cuenta.dia_pago);
   const limiteCorte = `${corte} ${cuenta.hora_corte}`;
-  // --- 3. Cuotas del ciclo (cada compra conserva su tasa congelada) ---
+  // --- 3. Cuotas del ciclo (cada compra conserva su tasa congelada; tolera cambios posteriores de dia_pago) ---
   const ciclo = await db.query(
     `SELECT q.*, c.fecha_hora, c.modalidad, c.monto_financiado, c.n_cuotas, c.tea_aplicada, c.tea_mora_aplicada
        FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
       WHERE c.cuenta_credito_id = $1 AND q.estado = 'PENDIENTE' AND q.estado_cuenta_id IS NULL
-        AND c.fecha_hora <= $2::timestamp AND q.fecha_vencimiento = $3
-      ORDER BY c.fecha_hora, q.numero_cuota`, [cuenta.cuenta_id, limiteCorte, fechaPagoEsperada]);
+        AND c.fecha_hora <= $2::timestamp AND q.fecha_vencimiento >= $4 AND q.fecha_vencimiento <= $3
+      ORDER BY c.fecha_hora, q.numero_cuota`, [cuenta.cuenta_id, limiteCorte, fechaPagoEsperada, corte]);
   // --- 4. Deuda vencida de ciclos anteriores (genera intereses por mora) ---
   const vencidas = await db.query(
     `SELECT q.*, c.fecha_hora, c.modalidad, c.tea_mora_aplicada
@@ -72,7 +72,7 @@ async function generarEstadoCuentaCorte(db, usuario, clienteId, fechaCorte) {
          cuota_mensual = amortizacion + $2::numeric WHERE id = $4`, [ecId, c.interes, c.diasInteres, c.cuotaId]);
   }
   await registrar(db, usuario, 'GENERAR_CORTE', 'estado_cuenta', ecId, { clienteId, fechaCorte: corte, total: L.totalExigible.toFixed(2) });
-  return { estadoCuentaId: ecId, clienteId, fechaCorte: corte, fechaPagoEsperada, totalExigible: L.totalExigible.toFixed(2) };
+  return { estadoCuentaId: ecId, clienteId, moneda: cuenta.moneda, fechaCorte: corte, fechaPagoEsperada, totalExigible: L.totalExigible.toFixed(2) };
 }
 
 /** 7.6 EjecutarCorteDiario: genera el listado de pago de cada cliente cuyo día de corte es la fecha indicada. */

@@ -61,11 +61,12 @@ export default function Venta() {
     } catch (e) { setError(e.message); }
   };
   const bloqueado = cliente && cliente.resumen.situacion !== 'AL_DIA';
+  const moneda = cliente?.moneda || 'PEN';
 
   return (
     <PantallaCtx.Provider value="venta">
       <Encabezado titulo="Registrar venta al crédito" sub="Formulario de compra fiada a fin de mes o en cuotas." />
-      {hecho && <Alerta tipo="ok">Venta registrada: {dinero(hecho.monto)} · {MODALIDAD[hecho.modalidad]} · pago {fecha(hecho.fechaPagoRef)}. <Link to={`/negocio/compras/${hecho.compraId}`}>Ver cronograma</Link></Alerta>}
+      {hecho && <Alerta tipo="ok">Venta registrada: {dinero(hecho.monto, hecho.moneda)} · {MODALIDAD[hecho.modalidad]} · pago {fecha(hecho.fechaPagoRef)}. <Link to={`/negocio/compras/${hecho.compraId}`}>Ver cronograma</Link></Alerta>}
       <div className="card">
         <h2>Cliente</h2>
         <div className="grid g3">
@@ -103,7 +104,7 @@ export default function Venta() {
           <Field id="producto" label="Producto" className="span2">
             <select id="producto" value={prodSel} onChange={(e) => setProdSel(e.target.value)}>
               <option value="">Seleccione un producto…</option>
-              {disponibles.map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.descripcion} · {dinero(p.precio_credito)}</option>)}
+              {disponibles.map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.descripcion} · {dinero(p.precio_credito, moneda)}</option>)}
             </select>
           </Field>
           <Field id="cantidad" label="Cantidad"><input id="cantidad" type="number" min={1} value={cant} onChange={(e) => setCant(e.target.value)} /></Field>
@@ -115,8 +116,8 @@ export default function Venta() {
             {items.map((i) => {
               const p = prodMap.get(i.productoId);
               return (
-                <tr key={i.productoId}><td><b>{p?.descripcion}</b><div className="muted" style={{ fontSize: 12 }}>{p?.marca}</div></td><td className="num">{i.cantidad}</td><td className="num">{dinero(p?.precio_credito)}</td>
-                  <td className="num"><b>{dinero(Number(p?.precio_credito) * i.cantidad)}</b></td><td className="right"><button className="btn-ghost btn-sm" onClick={() => setItems((l) => l.filter((x) => x !== i))}>Quitar</button></td></tr>
+                <tr key={i.productoId}><td><b>{p?.descripcion}</b><div className="muted" style={{ fontSize: 12 }}>{p?.marca}</div></td><td className="num">{i.cantidad}</td><td className="num">{dinero(p?.precio_credito, moneda)}</td>
+                  <td className="num"><b>{dinero(Number(p?.precio_credito) * i.cantidad, moneda)}</b></td><td className="right"><button className="btn-ghost btn-sm" onClick={() => setItems((l) => l.filter((x) => x !== i))}>Quitar</button></td></tr>
               );
             })}
             {items.length === 0 && <tr><td colSpan={5} className="muted">Añada los productos que lleva el cliente.</td></tr>}
@@ -128,19 +129,20 @@ export default function Venta() {
         <div className="card">
           <h2 className="row" style={{ gap: 6 }}>Resumen de la compra <Tip texto={ayuda('venta', 'resumen')} /></h2>
           <div className="grid g4">
-            <div className="kpi"><div className="k">Total de la compra</div><div className="v">{dinero(sim.monto)}</div></div>
+            <div className="kpi"><div className="k">Total de la compra</div><div className="v">{dinero(sim.monto, sim.moneda)}</div></div>
             <div className="kpi"><div className="k">Ciclo asignado <Tip texto={ayuda('venta', 'ciclo')} /></div><div className="v" style={{ fontSize: 17 }}>Corte {fecha(sim.fechaCorte)}</div><div className="s">Fecha de pago de referencia: {fecha(sim.fechaPagoRef)}</div></div>
             <div className="kpi"><div className="k">{modalidad === 'CUOTAS' ? 'Días de gracia total' : 'Días de interés'} <Tip texto={ayuda('venta', 'dias')} /></div><div className="v">{modalidad === 'CUOTAS' ? sim.diasGracia : sim.cronograma[0].diasInteres}</div>
-              <div className="s">{modalidad === 'CUOTAS' ? `Capital capitalizado: ${dinero(sim.capitalCapitalizado)}` : `TEA ${pct(sim.tea, 5)}`}</div></div>
-            <div className="kpi"><div className="k">{modalidad === 'CUOTAS' ? 'Cuota mensual' : 'Total a pagar'}</div><div className="v">{dinero(modalidad === 'CUOTAS' ? sim.cronograma[0].cuotaMensual : sim.totalAPagar)}</div><div className="s">Interés total {dinero(sim.totalInteres)}</div></div>
+              <div className="s">{modalidad === 'CUOTAS' ? `Capital capitalizado: ${dinero(sim.capitalCapitalizado, sim.moneda)}` : `TEA ${pct(sim.tea, 5)}`}</div></div>
+            <div className="kpi"><div className="k">{modalidad === 'CUOTAS' ? 'Cuota mensual' : 'Total a pagar'}</div><div className="v">{dinero(modalidad === 'CUOTAS' ? sim.cronograma[0].cuotaMensual : sim.totalAPagar, sim.moneda)}</div>
+              <div className="s">{modalidad === 'CUOTAS' && Number(sim.interesGracia) > 0 ? `Interés total ${dinero(sim.totalInteres, sim.moneda)} (gracia ${dinero(sim.interesGracia, sim.moneda)} + cuotas ${dinero(sim.interesCuotas, sim.moneda)})` : `Interés total ${dinero(sim.totalInteres, sim.moneda)}`}</div></div>
           </div>
           {modalidad === 'CUOTAS' && (
             <table className="mt"><thead><tr><th>N.º</th><th>Vence</th>{[['saldoInicial', 'Saldo inicial'], ['interes', 'Interés'], ['amortizacion', 'Amortización'], ['cuota', 'Cuota'], ['saldoFinal', 'Saldo final']].map(([k, t]) => <th key={k} className="num"><span className="thw">{t} <Tip texto={ayuda('compra', k)} abajo /></span></th>)}</tr></thead>
               <tbody>{sim.cronograma.map((q) => <tr key={q.numeroCuota}><td>{q.numeroCuota}</td><td>{fecha(q.fechaVencimiento)}</td><td className="num">{q.saldoInicial}</td><td className="num">{q.interes}</td><td className="num">{q.amortizacion}</td><td className="num"><b>{q.cuotaMensual}</b></td><td className="num">{q.saldoFinal}</td></tr>)}</tbody>
             </table>
           )}
-          {sim.excedeLimite && <Alerta tipo="bad">La compra excede el crédito disponible ({dinero(sim.disponible)}).</Alerta>}
-          <p className="muted" style={{ fontSize: 12 }}>TEA {sim.tea} · TEM {sim.tem} · TED {sim.ted} · TEA mora {sim.teaMora} (7 decimales). La tasa queda congelada en la compra.</p>
+          {sim.excedeLimite && <Alerta tipo="bad">La compra excede el crédito disponible ({dinero(sim.disponible, sim.moneda)}).</Alerta>}
+          <p className="muted" style={{ fontSize: 12 }}>TEA {sim.tea} · TEM {sim.tem} · TED {sim.ted} · TCEA/TIR {sim.tcea} · VAN (COK 15 %) {dinero(sim.van, sim.moneda)} · TEA mora {sim.teaMora} (7 decimales). La tasa queda congelada en la compra.</p>
         </div>
       )}
       <Alerta tipo="bad">{error}</Alerta>

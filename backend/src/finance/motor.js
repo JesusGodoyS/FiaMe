@@ -244,7 +244,7 @@ function validarMontoPago(montoRecibido, totalAPagar) {
  * TCEA de una compra en cuotas: tasa i que iguala el monto financiado con el
  * valor actual de las cuotas, con tiempos comerciales t_k = días de gracia + 30k.
  * Como FiaMe no cobra comisiones ni gastos, la TCEA coincide con la TEA
- * (salvo diferencias de redondeo de las cuotas).
+ * (salvo diferencias de redondeo de las cuotas) y equivale a la TIR anualizada del comercio.
  */
 function tceaCompra(monto, diasGracia, cuotas) {
   const va = (i) => cuotas.reduce((s, c, k) => s.plus(D(c).div(D(1).plus(i).pow(D(diasGracia + BASE_MES * (k + 1)).div(BASE_ANIO)))), D(0));
@@ -257,10 +257,95 @@ function tceaCompra(monto, diasGracia, cuotas) {
   return r7(lo.plus(hi).div(2));
 }
 
+/**
+ * TCEA / TIR efectiva anual de cualquier operación (CUOTAS o FIN_DE_MES).
+ * En compras a fin de mes con un único pago C a d días: TCEA = (C / P)^(360/d) - 1.
+ */
+function tceaOperacion(monto, modalidad, diasGracia, diasInteres, cuotas) {
+  if (!cuotas || cuotas.length === 0) return r7(0);
+  if (modalidad === 'FIN_DE_MES') {
+    const d = Math.max(1, Number(diasInteres || 0));
+    const pago = D(cuotas[0]);
+    if (pago.lte(monto)) return r7(0);
+    return r7(pago.div(D(monto)).pow(D(BASE_ANIO).div(d)).minus(1));
+  }
+  return tceaCompra(monto, Number(diasGracia || 0), cuotas);
+}
+
+/**
+ * Valor Actual Neto (VAN) de una operación crediticia desde la perspectiva del comercio,
+ * descontando las cuotas futuras a un Costo de Oportunidad del Capital (COK anual, base 360).
+ */
+function vanOperacion(monto, modalidad, diasGracia, diasInteres, cuotas, cokAnual = 0.15) {
+  const cok = D(cokAnual);
+  let vp = D(0);
+  if (modalidad === 'FIN_DE_MES') {
+    const d = Math.max(0, Number(diasInteres || 0));
+    vp = D(cuotas[0] || 0).div(D(1).plus(cok).pow(D(d).div(BASE_ANIO)));
+  } else {
+    cuotas.forEach((c, k) => {
+      const t = Number(diasGracia || 0) + BASE_MES * (k + 1);
+      vp = vp.plus(D(c).div(D(1).plus(cok).pow(D(t).div(BASE_ANIO))));
+    });
+  }
+  return r2(vp.minus(D(monto)));
+}
+
+/**
+ * Proyección de flujo de caja de la cartera pendiente de cobro agrupada por mes (YYYY-MM),
+ * más el VAN de la cartera frente al capital pendiente descontado al COK anual de referencia.
+ */
+function proyectarFlujoCaja(cuotasPendientes, fechaReferencia, cokAnual = 0.15) {
+  const porMes = new Map();
+  let capitalTotal = D(0);
+  let interesTotal = D(0);
+  let vpFlujos = D(0);
+  const cok = D(cokAnual);
+  for (const q of cuotasPendientes) {
+    const mes = String(q.fecha_vencimiento || q.fechaVencimiento).slice(0, 7);
+    const moneda = q.moneda || 'PEN';
+    const key = `${mes}|${moneda}`;
+    const cap = D(q.amortizacion);
+    const int = D(q.interes);
+    const tot = cap.plus(int);
+    const acc = porMes.get(key) || { mes, moneda, capital: D(0), interes: D(0), total: D(0), cuotas: 0 };
+    acc.capital = acc.capital.plus(cap);
+    acc.interes = acc.interes.plus(int);
+    acc.total = acc.total.plus(tot);
+    acc.cuotas += 1;
+    porMes.set(key, acc);
+    capitalTotal = capitalTotal.plus(cap);
+    interesTotal = interesTotal.plus(int);
+    const dias = Math.max(0, F.diasEntre(fechaReferencia, String(q.fecha_vencimiento || q.fechaVencimiento).slice(0, 10)));
+    vpFlujos = vpFlujos.plus(tot.div(D(1).plus(cok).pow(D(dias).div(BASE_ANIO))));
+  }
+  const meses = [...porMes.values()]
+    .sort((a, b) => (a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : a.moneda.localeCompare(b.moneda)))
+    .map((m) => ({
+      mes: m.mes,
+      moneda: m.moneda,
+      cuotas: m.cuotas,
+      capital: r2(m.capital).toFixed(2),
+      interes: r2(m.interes).toFixed(2),
+      total: r2(m.total).toFixed(2),
+    }));
+  const totalPorCobrar = r2(capitalTotal.plus(interesTotal));
+  const vanCartera = r2(vpFlujos.minus(capitalTotal));
+  return {
+    cokAnual: r7(cok).toFixed(7),
+    totalCapital: r2(capitalTotal).toFixed(2),
+    totalInteres: r2(interesTotal).toFixed(2),
+    totalPorCobrar: totalPorCobrar.toFixed(2),
+    vanCartera: vanCartera.toFixed(2),
+    meses,
+  };
+}
+
 module.exports = {
   BASE_ANIO, BASE_MES, DEC_TASA, DEC_MONTO, PERMITIR_PAGO_PARCIAL,
   D, r2, r7,
   convertirTasas, factorDias, interesPorDias, capitalizarGracia, cuotaFrances,
   determinarCiclo, generarPlanCuotasFrances, calcularVentaCredito,
-  calcularListadoPago, calcularCobro, imputarPrelacion, validarMontoPago, tceaCompra,
+  calcularListadoPago, calcularCobro, imputarPrelacion, validarMontoPago,
+  tceaCompra, tceaOperacion, vanOperacion, proyectarFlujoCaja,
 };

@@ -1,6 +1,7 @@
 'use strict';
 /** Administrador del negocio: ventas al crédito, cortes, estados de cuenta, pagos, panel y auditoría. */
 const router = require('express').Router();
+const config = require('../config');
 const { query } = require('../db');
 const V = require('../validar');
 const F = require('../finance/fechas');
@@ -94,7 +95,27 @@ router.get('/dashboard', async (req, res, next) => {
     const proximos = await query(
       `SELECT cc.dia_corte, COUNT(*)::int AS clientes FROM cliente cl JOIN cuenta_credito cc ON cc.cliente_id = cl.id
         WHERE cl.tienda_id = $1 AND cl.activo GROUP BY cc.dia_corte ORDER BY cc.dia_corte`, [t]);
-    res.json({ ...a.rows[0], cartera: M.r2(a.rows[0].cartera).toFixed(2), cobrado: M.r2(a.rows[0].cobrado).toFixed(2), cortes: proximos.rows });
+    const pendientes = await query(
+      `SELECT q.fecha_vencimiento, q.amortizacion, q.interes, c.moneda
+         FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+         JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+        WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
+        ORDER BY q.fecha_vencimiento`, [t]);
+    const porMoneda = await query(
+      `SELECT c.moneda, COALESCE(SUM(q.amortizacion),0) AS cartera
+         FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+         JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+        WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
+        GROUP BY c.moneda ORDER BY c.moneda`, [t]);
+    const flujoCaja = M.proyectarFlujoCaja(pendientes.rows, fecha, config.cokReferencialAnual);
+    res.json({
+      ...a.rows[0],
+      cartera: M.r2(a.rows[0].cartera).toFixed(2),
+      cobrado: M.r2(a.rows[0].cobrado).toFixed(2),
+      porMoneda: porMoneda.rows.map((r) => ({ moneda: r.moneda, cartera: M.r2(r.cartera).toFixed(2) })),
+      flujoCaja,
+      cortes: proximos.rows,
+    });
   } catch (e) { next(e); }
 });
 
