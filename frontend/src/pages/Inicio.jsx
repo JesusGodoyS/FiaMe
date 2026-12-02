@@ -19,9 +19,19 @@ export default function Inicio() {
         <>
           <div className="grid g4">
             <Dato id="clientes" label="Clientes activos" valor={d.clientes} grande />
-            <Dato id="cartera" label="Cartera pendiente" valor={dinero(d.cartera)} grande />
+            <Dato
+              id="cartera"
+              label="Cartera pendiente"
+              valor={d.porMoneda && d.porMoneda.length > 0 ? d.porMoneda.map((m) => dinero(m.cartera, m.moneda)).join(' · ') : dinero(d.cartera)}
+              grande
+            />
             <Dato id="enMora" label="Clientes en mora" valor={d.en_mora} grande />
-            <Dato id="cobrado" label="Total cobrado" valor={dinero(d.cobrado)} grande />
+            <Dato
+              id="cobrado"
+              label="Total cobrado"
+              valor={d.cobradoPorMoneda && d.cobradoPorMoneda.length > 0 ? d.cobradoPorMoneda.map((m) => dinero(m.cobrado, m.moneda)).join(' · ') : dinero(d.cobrado)}
+              grande
+            />
           </div>
           <div className="grid g2 mt">
             <div className="card">
@@ -37,9 +47,6 @@ export default function Inicio() {
                 <Link className="btn btn-light btn-sm" to="/negocio/pago">Registrar pago</Link>
                 <Link className="btn btn-light btn-sm" to="/negocio/estados">Estados de cuenta</Link>
               </div>
-              {d.porMoneda && d.porMoneda.length > 1 && (
-                <p className="muted mt" style={{ fontSize: 12 }}>Cartera por moneda: {d.porMoneda.map((m) => `${m.moneda} ${dinero(m.cartera, m.moneda)}`).join(' · ')}</p>
-              )}
             </div>
           </div>
           {d.flujoCaja && d.flujoCaja.meses.length > 0 && (
@@ -48,7 +55,14 @@ export default function Inicio() {
                 <h2 style={{ margin: 0 }}>Proyección de flujo de caja (cobranza futura)</h2>
                 <Tip texto={ayuda('inicio', 'flujoCaja')} />
                 <span className="spacer" />
-                <span className="muted" style={{ fontSize: 12.5 }}>VAN cartera (COK 15 %): <b>{dinero(d.flujoCaja.vanCartera)}</b></span>
+                <span className="muted" style={{ fontSize: 12.5 }}>
+                  VAN cartera (COK 15 %):{' '}
+                  <b>
+                    {(d.flujoCaja.totalesPorMoneda && d.flujoCaja.totalesPorMoneda.length > 0)
+                      ? d.flujoCaja.totalesPorMoneda.map((t) => dinero(t.vanCartera, t.moneda)).join(' · ')
+                      : dinero(d.flujoCaja.vanCartera)}
+                  </b>
+                </span>
               </div>
               <table className="mt">
                 <thead><tr><th>Mes</th><th>Moneda</th><th className="num">Cuotas</th><th className="num">Capital</th><th className="num">Interés</th><th className="num">Flujo proyectado</th></tr></thead>
@@ -60,7 +74,14 @@ export default function Inicio() {
                       <td className="num"><b>{dinero(m.total, m.moneda)}</b></td>
                     </tr>
                   ))}
-                  <tr className="total"><td colSpan={3}>TOTAL PROYECTADO</td><td className="num">{dinero(d.flujoCaja.totalCapital)}</td><td className="num">{dinero(d.flujoCaja.totalInteres)}</td><td className="num">{dinero(d.flujoCaja.totalPorCobrar)}</td></tr>
+                  {(d.flujoCaja.totalesPorMoneda || [{ moneda: 'PEN', totalCapital: d.flujoCaja.totalCapital, totalInteres: d.flujoCaja.totalInteres, totalPorCobrar: d.flujoCaja.totalPorCobrar }]).map((t) => (
+                    <tr key={`tot-${t.moneda}`} className="total">
+                      <td colSpan={3}>TOTAL PROYECTADO ({t.moneda})</td>
+                      <td className="num">{dinero(t.totalCapital, t.moneda)}</td>
+                      <td className="num">{dinero(t.totalInteres, t.moneda)}</td>
+                      <td className="num">{dinero(t.totalPorCobrar, t.moneda)}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

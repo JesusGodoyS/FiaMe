@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Pruebas unitarias del motor financiero: reproducen al céntimo los 3 casos de
- * la Sección 6.d y la prueba de escritorio 7.7 del informe.
+ * la Sección 6.d y la prueba de escritorio 7.8 del informe.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,7 +45,7 @@ test('Conversión de tasas (7 decimales)', () => {
   assert.equal(fx(M.convertirTasas('EFECTIVA', '0.03', 30).TEA, 7), '0.4257609'); // TEM 3 % -> TEA
 });
 
-test('Caso 1: compra en cuotas con gracia total y mora (= prueba de escritorio 7.7)', () => {
+test('Caso 1: compra en cuotas con gracia total y mora (= prueba de escritorio 7.8)', () => {
   const v = M.calcularVentaCredito({ monto: '1000', modalidad: 'CUOTAS', nCuotas: 3, fechaHoraCompra: '2026-09-15T10:00', cuenta: cuentaCaso12 });
   assert.equal(v.fechaPagoRef, '2026-09-26');
   assert.equal(v.diasGracia, 11);
@@ -137,12 +137,21 @@ test('Indicadores de rentabilidad (TCEA/TIR, VAN), flujo de caja proyectado y to
   assert.equal(fx(intGracia), '8.50');
   assert.equal(fx(intCuotas), '16.82');
   assert.equal(fx(intGracia.plus(intCuotas)), '25.32');
-  // Proyección de flujo de caja
+  // Proyección de flujo de caja (y segregación multimoneda PEN/USD)
   const fc = M.proyectarFlujoCaja(v1.cronograma.map((q) => ({ ...q, moneda: 'PEN' })), '2026-09-15', 0.15);
   assert.equal(fc.meses.length, 3);
   assert.equal(fc.totalCapital, '1010.90');
   assert.equal(fc.totalInteres, '61.26');
   assert.equal(fc.totalPorCobrar, '1072.16');
+  assert.equal(fc.totalesPorMoneda.length, 1);
+  assert.equal(fc.totalesPorMoneda[0].moneda, 'PEN');
+  const fcMulti = M.proyectarFlujoCaja([
+    { fecha_vencimiento: '2026-10-26', amortizacion: '100.00', interes: '3.00', moneda: 'PEN' },
+    { fecha_vencimiento: '2026-10-26', amortizacion: '50.00', interes: '1.50', moneda: 'USD' },
+  ], '2026-09-26', 0.15);
+  assert.equal(fcMulti.totalesPorMoneda.length, 2);
+  assert.equal(fcMulti.totalesPorMoneda[0].totalPorCobrar, '103.00');
+  assert.equal(fcMulti.totalesPorMoneda[1].totalPorCobrar, '51.50');
   // Validación exacta de tasas con Decimal y tope BCRP parametrizable
   assert.equal(V.tasaPorcentaje('36', 'tasaInteres', 'Tasa'), '0.3600000');
   assert.throws(() => V.tasaPorcentaje('0.0000001', 'tasaInteres', 'Tasa'));

@@ -22,7 +22,7 @@ function SelectorTienda({ t }) {
   return (
     <PantallaCtx.Provider value="miResumen">
       <div style={{ minWidth: 260 }}>
-        <Field id="tienda" label="Tienda" sinTextoBajo tipLado="abajo">
+        <Field id="tienda" label="Tienda" sinTextoBajo tipLado="lejos-izq">
           <select id="tienda" value={t.tienda} onChange={(e) => t.setTienda(e.target.value)}>{t.tiendas.map((x) => <option key={x.id} value={x.id}>{x.nombre_comercial}</option>)}</select>
         </Field>
       </div>

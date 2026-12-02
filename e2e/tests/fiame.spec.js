@@ -30,9 +30,10 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00-05:00'));
 });
 
-test('01 Login: perfiles, contraseña incorrecta y ayuda contextual', async ({ page }) => {
+test('01 Login: perfiles, enlace de registro, contraseña incorrecta y ayuda contextual', async ({ page }) => {
   await page.goto('/login');
-  await tip(page, 'password');
+  await expect(page.getByRole('link', { name: 'Inscríbete aquí' })).toBeVisible();
+  await tip(page, 'perfil');
   await shot(page, '01_login', false);
   await page.fill('#username', 'rosa.bodega');
   await page.fill('#password', 'incorrecta');
@@ -135,22 +136,27 @@ test('06 Casos 1 y 3: pagos de la cuota 1 con 5 días de atraso (358.91 y 345.75
   await shot(page, '17_pagos', false);
 });
 
-test('03b Comerciante: panel, clientes, ficha crediticia e inmutabilidad de la tasa', async ({ page }) => {
+test('03b Comerciante: panel con flujo de caja, clientes, ficha crediticia e inmutabilidad de la tasa', async ({ page }) => {
   await login(page, 'rosa.bodega', 'Rosa2026!');
   await expect(page.getByRole('heading', { name: /Bodega Doña Rosa/ })).toBeVisible();
-  await shot(page, '07_negocio_inicio', false);
+  await expect(page.getByText('Proyección de flujo de caja')).toBeVisible();
+  await expect(page.getByText(/VAN cartera/)).toBeVisible();
+  await shot(page, '07_negocio_inicio', true);
   await menu(page, 'Clientes').click();
   await expect(page.getByText('Flores Rojas, Pedro')).toBeVisible();
   await tip(page, 'situacion');
   await shot(page, '08_clientes');
   await page.getByText('Pérez Quispe, Juan Carlos').click();
   await expect(page.locator('#tasaInteres')).toHaveValue('48');
+  await expect(page.getByText(/Circular N\.° 0008-2021-BCRP/)).toBeVisible();
   await tip(page, 'diaPago');
   await shot(page, '09_ficha_cliente');
   // La compra del 15/09 conserva TNA 36 % aunque la ficha ahora diga 48 %
   await page.getByRole('row', { name: /Cuotas \(3\)/ }).click();
   await expect(page.getByText('TNA 36.00 % cap. mensual').first()).toBeVisible();
   await expect(page.getByText('0.4257609')).toBeVisible();
+  await expect(page.getByText('0.4258348')).toBeVisible();
+  await expect(page.getByText('S/ 43.06')).toBeVisible();
   await shot(page, '10_compra_cronograma');
   await page.goto('/negocio/clientes/nuevo');
   await tip(page, 'capDias');
@@ -191,6 +197,8 @@ test('07 Venta al crédito: fin de mes, cuotas, límite y mora', async ({ page }
   await page.getByRole('button', { name: '+ Añadir producto' }).click();
   await expect(page.getByText('Días de gracia total')).toBeVisible();
   await expect(page.getByRole('cell', { name: '26/01/2027' })).toBeVisible();
+  await expect(page.getByText(/Interés total S\/ 25\.32/)).toBeVisible();
+  await expect(page.locator('p.muted', { hasText: /TCEA\/TIR/ })).toBeVisible();
   await shot(page, '19_venta_cuotas');
   // Límite de crédito: dos cocinas para Carlos
   await opcion(page, '#cliente', '43892109 · Ruiz Silva, Carlos');
@@ -199,6 +207,7 @@ test('07 Venta al crédito: fin de mes, cuotas, límite y mora', async ({ page }
   await page.fill('#cantidad', '2');
   await page.getByRole('button', { name: '+ Añadir producto' }).click();
   await expect(page.getByText(/excede el crédito disponible/)).toBeVisible();
+  await expect(page.getByText(/Interés total S\/ 189\.12/)).toBeVisible();
   await expect(page.locator('.kpi', { hasText: 'Crédito disponible' })).toContainText('S/ 1,281.95');
   await expect(page.locator('.alert.a-bad').first()).toContainText('S/ 1,281.95');
   await expect(page.getByRole('button', { name: 'Confirmar y registrar venta al crédito' })).toBeDisabled();
@@ -255,5 +264,30 @@ test('09 Vista del cliente (solo lectura) en dos tiendas', async ({ page }) => {
   // el cliente no puede entrar a pantallas del comerciante
   await page.goto('/negocio/clientes');
   await expect(page).toHaveURL(/\/mi$/);
+  await salir(page);
+});
+
+test('10 Registro público: inscripción de nuevo comercio (login y password) y acceso inmediato', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Inscríbete aquí' }).click();
+  await expect(page).toHaveURL(/\/registro$/);
+  await page.fill('#ruc', '10489988776');
+  await page.fill('#razonSocial', 'Elena Sofía Vargas Quintero');
+  await page.fill('#nombreComercial', 'Bodega La Esquina');
+  await opcion(page, '#giroNegocio', 'Bodega');
+  await page.fill('#telefono', '984512369');
+  await page.fill('#direccion', 'Av. Brasil 1420, Pueblo Libre');
+  await page.fill('#correo', 'bodegalaesquina@ejemplo.com');
+  await page.fill('#username', 'esquina.demo');
+  await page.fill('#password', 'Esquina2026!');
+  await page.fill('#confirmarPassword', 'Esquina2026!');
+  await tip(page, 'confirmarPassword');
+  await shot(page, '00_registro');
+  await page.getByRole('button', { name: 'Registrar cuenta' }).click();
+  await expect(page).toHaveURL(/\/login\?registrado=esquina\.demo/);
+  await expect(page.getByText(/Cuenta registrada correctamente/)).toBeVisible();
+  await page.fill('#password', 'Esquina2026!');
+  await page.getByRole('button', { name: 'Acceder al sistema' }).click();
+  await expect(page.getByRole('heading', { name: /Hola, Bodega La Esquina/ })).toBeVisible();
   await salir(page);
 });

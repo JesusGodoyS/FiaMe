@@ -4,14 +4,14 @@ Aplicación web multi-tienda para que bodegas, panaderías, boticas y otros come
 lleven el **crédito directo ("fiado")** de sus clientes: compras a fin de mes o en cuotas,
 estados de cuenta en la fecha de corte, mora y pagos con orden de prelación.
 
-Trabajo final de **SI642 Finanzas e Ingeniería Económica** (UPC, ciclo 2026-2, sección 7680, Grupo 6).
+Trabajo final de **SI642 Finanzas e Ingeniería Económica** (UPC, ciclo 2026-20, sección 7680, Grupo 6).
 
 ## Stack
 
 | Capa | Tecnología |
 |---|---|
 | Frontend | React 18 + Vite 5 + React Router (SPA responsiva) |
-| Backend | Node.js 22 + Express 4 (API REST) |
+| Backend | Node.js 22 + Express 5 (API REST) |
 | Base de datos | PostgreSQL 16 (script `backend/db/schema.sql`) con la librería `pg` |
 | Cálculo financiero | `decimal.js` (aritmética decimal exacta, sin punto flotante) |
 | Seguridad | Contraseñas con bcrypt, sesión con JWT, control de acceso por rol (RBAC), aislamiento por tienda |
@@ -26,7 +26,7 @@ fiame/
 │   ├── db/schema.sql          Modelo de base de datos (12 tablas, restricciones CHECK/UNIQUE)
 │   ├── db/seed.js             Datos de demostración (3 casos de prueba) cargados vía la API
 │   ├── db/init.js             Inicialización en despliegue
-│   ├── src/finance/motor.js   Motor financiero (Algoritmos 7.1 a 7.5 del informe)
+│   ├── src/finance/motor.js   Motor financiero (Algoritmos 7.1 a 7.7 del informe)
 │   ├── src/finance/fechas.js  Días entre fechas, fecha de corte y pago
 │   ├── src/services/          ventas.js (7.3), pagos.js (7.4), corte.js (7.5 y 7.6)
 │   ├── src/routes/            Endpoints por perfil (admin, productos, clientes, operaciones, mi)
@@ -93,11 +93,11 @@ Para servir todo desde el puerto 4000: `cd frontend && npm run build`, y luego `
 ```bash
 # Unitarias + integración (requiere PostgreSQL y la base fiame_test)
 psql -U postgres -c "CREATE DATABASE fiame_test OWNER fiame;"
-cd backend && npm test                 # 16 pruebas
+cd backend && npm test                 # 19 pruebas (6 unitarias + 13 integración)
 
 # E2E en el navegador (con la app corriendo en :4000 y los datos en modo e2e)
 cd backend && npm run seed -- --e2e
-cd ../e2e && npm install && npx playwright test     # 9 recorridos, guarda capturas en docs/capturas
+cd ../e2e && npm install && npx playwright test     # 10 recorridos, guarda capturas en docs/capturas
 ```
 
 Resultados verificados al céntimo:

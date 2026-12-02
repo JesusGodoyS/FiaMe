@@ -1,6 +1,6 @@
 -- =====================================================================
 -- FiaMe - Modelo de base de datos (PostgreSQL 16)
--- SI642 Finanzas e Ingeniería Económica - UPC 2026-2 - Grupo 6
+-- SI642 Finanzas e Ingeniería Económica - UPC 2026-20 - Grupo 6
 -- Convenciones: montos NUMERIC(10,2); tasas NUMERIC(10,7) como fracción
 -- (0.3600000 = 36 %); baja lógica con columna "activo"; multi-tienda con
 -- discriminador tienda_id.

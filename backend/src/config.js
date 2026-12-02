@@ -6,9 +6,11 @@ module.exports = {
   jwtSecret: process.env.JWT_SECRET || 'cambia-este-secreto-en-produccion',
   jwtExpira: process.env.JWT_EXPIRA || '8h',
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
-  // Topes BCRP parametrizables (fracción anual TEA): por defecto tope referencial
-  // Circular N.° 0008-2021-BCRP (113.21 % TEA); en producción para bodegas ajenas
-  // al sistema financiero puede ajustarse a la TAMN (Circular N.° 021-2007-BCRP).
+  // Topes BCRP parametrizables (fracción anual TEA, Art. 1243 C.C. y Circular
+  // N.° 0008-2021-BCRP, que actualizó las Circulares 021-2007 y 0018-2019-BCRP).
+  // En producción, el tope legal moratorio es 15 % del tope compensatorio
+  // (~16.98 % TEA, configurable vía TOPE_TEA_MORA_BCRP=0.1698); el valor por
+  // defecto (113.21 % TEA) habilita los supuestos académicos del curso (36 %).
   topeTeaCompensatoria: Number(process.env.TOPE_TEA_BCRP || 1.1321),
   topeTeaMoratoria: Number(process.env.TOPE_TEA_MORA_BCRP || 1.1321),
   cokReferencialAnual: Number(process.env.COK_REFERENCIAL || 0.15),

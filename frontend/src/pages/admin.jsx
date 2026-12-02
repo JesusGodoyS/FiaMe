@@ -102,7 +102,7 @@ export function TiendaForm() {
             </Field>
             <Field id="telefono" label="Teléfono" error={f.errores.telefono}><input id="telefono" inputMode="tel" value={f.v.telefono} onChange={f.set('telefono')} /></Field>
             <Field id="direccion" label="Dirección" requerido error={f.errores.direccion} className="span2"><input id="direccion" value={f.v.direccion} onChange={f.set('direccion')} /></Field>
-            <Field id="correo" label="Correo de la tienda" error={f.errores.correo} tipLado="izq"><input id="correo" type="email" value={f.v.correo} onChange={f.set('correo')} /></Field>
+            <Field id="correo" label="Correo de la tienda" error={f.errores.correo} tipLado="arriba"><input id="correo" type="email" value={f.v.correo} onChange={f.set('correo')} /></Field>
           </div>
         </div>
         <div className="card">

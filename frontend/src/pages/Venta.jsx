@@ -141,7 +141,11 @@ export default function Venta() {
               <tbody>{sim.cronograma.map((q) => <tr key={q.numeroCuota}><td>{q.numeroCuota}</td><td>{fecha(q.fechaVencimiento)}</td><td className="num">{q.saldoInicial}</td><td className="num">{q.interes}</td><td className="num">{q.amortizacion}</td><td className="num"><b>{q.cuotaMensual}</b></td><td className="num">{q.saldoFinal}</td></tr>)}</tbody>
             </table>
           )}
-          {sim.excedeLimite && <Alerta tipo="bad">La compra excede el crédito disponible ({dinero(sim.disponible, sim.moneda)}).</Alerta>}
+          {sim.excedeLimite && (
+            <Alerta tipo="bad">
+              La compra{modalidad === 'CUOTAS' && Number(sim.interesGracia) > 0 ? ` (capital capitalizado ${dinero(sim.capitalCapitalizado, sim.moneda)})` : ''} excede el crédito disponible ({dinero(sim.disponible, sim.moneda)}).
+            </Alerta>
+          )}
           <p className="muted" style={{ fontSize: 12 }}>TEA {sim.tea} · TEM {sim.tem} · TED {sim.ted} · TCEA/TIR {sim.tcea} · VAN (COK 15 %) {dinero(sim.van, sim.moneda)} · TEA mora {sim.teaMora} (7 decimales). La tasa queda congelada en la compra.</p>
         </div>
       )}

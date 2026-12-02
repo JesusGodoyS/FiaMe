@@ -63,7 +63,7 @@ export default function Registro() {
             <div className="card">
               <h2>2. Credenciales de acceso (login y contraseña)</h2>
               <div className="grid g3">
-                <Field id="username" label="Usuario (login)" requerido error={E.username}><input id="username" autoComplete="username" value={f.v.username} onChange={f.set('username')} placeholder="ej. bodega.mibarrio" /></Field>
+                <Field id="username" label="Usuario (login)" requerido error={E.username} tipLado="der"><input id="username" autoComplete="username" value={f.v.username} onChange={f.set('username')} placeholder="ej. bodega.mibarrio" /></Field>
                 <Field id="password" label="Contraseña" requerido error={E.password}><input id="password" type="password" autoComplete="new-password" value={f.v.password} onChange={f.set('password')} /></Field>
                 <Field id="confirmarPassword" label="Confirmar contraseña" requerido error={E.confirmarPassword} tipLado="abajo"><input id="confirmarPassword" type="password" autoComplete="new-password" value={f.v.confirmarPassword} onChange={f.set('confirmarPassword')} /></Field>
               </div>

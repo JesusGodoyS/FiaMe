@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Motor financiero de FiaMe (Sección 6.c y Algoritmos 7.1 - 7.5 del informe).
+ * Motor financiero de FiaMe (Sección 6.c y Algoritmos 7.1 - 7.7 del informe).
  * Convenciones del Anexo A:
  *   - Año comercial de 360 días y mes comercial de 30 días.
  *   - Tasas con 7 decimales; montos redondeados a 2 decimales (mitad hacia arriba).
@@ -297,6 +297,7 @@ function vanOperacion(monto, modalidad, diasGracia, diasInteres, cuotas, cokAnua
  */
 function proyectarFlujoCaja(cuotasPendientes, fechaReferencia, cokAnual = 0.15) {
   const porMes = new Map();
+  const porMon = new Map();
   let capitalTotal = D(0);
   let interesTotal = D(0);
   let vpFlujos = D(0);
@@ -314,10 +315,18 @@ function proyectarFlujoCaja(cuotasPendientes, fechaReferencia, cokAnual = 0.15) 
     acc.total = acc.total.plus(tot);
     acc.cuotas += 1;
     porMes.set(key, acc);
+
+    const dias = Math.max(0, F.diasEntre(fechaReferencia, String(q.fecha_vencimiento || q.fechaVencimiento).slice(0, 10)));
+    const vp = tot.div(D(1).plus(cok).pow(D(dias).div(BASE_ANIO)));
+    const monAcc = porMon.get(moneda) || { moneda, capital: D(0), interes: D(0), vp: D(0) };
+    monAcc.capital = monAcc.capital.plus(cap);
+    monAcc.interes = monAcc.interes.plus(int);
+    monAcc.vp = monAcc.vp.plus(vp);
+    porMon.set(moneda, monAcc);
+
     capitalTotal = capitalTotal.plus(cap);
     interesTotal = interesTotal.plus(int);
-    const dias = Math.max(0, F.diasEntre(fechaReferencia, String(q.fecha_vencimiento || q.fechaVencimiento).slice(0, 10)));
-    vpFlujos = vpFlujos.plus(tot.div(D(1).plus(cok).pow(D(dias).div(BASE_ANIO))));
+    vpFlujos = vpFlujos.plus(vp);
   }
   const meses = [...porMes.values()]
     .sort((a, b) => (a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : a.moneda.localeCompare(b.moneda)))
@@ -329,6 +338,15 @@ function proyectarFlujoCaja(cuotasPendientes, fechaReferencia, cokAnual = 0.15) 
       interes: r2(m.interes).toFixed(2),
       total: r2(m.total).toFixed(2),
     }));
+  const totalesPorMoneda = [...porMon.values()]
+    .sort((a, b) => a.moneda.localeCompare(b.moneda))
+    .map((m) => ({
+      moneda: m.moneda,
+      totalCapital: r2(m.capital).toFixed(2),
+      totalInteres: r2(m.interes).toFixed(2),
+      totalPorCobrar: r2(m.capital.plus(m.interes)).toFixed(2),
+      vanCartera: r2(m.vp.minus(m.capital)).toFixed(2),
+    }));
   const totalPorCobrar = r2(capitalTotal.plus(interesTotal));
   const vanCartera = r2(vpFlujos.minus(capitalTotal));
   return {
@@ -337,6 +355,7 @@ function proyectarFlujoCaja(cuotasPendientes, fechaReferencia, cokAnual = 0.15) 
     totalInteres: r2(interesTotal).toFixed(2),
     totalPorCobrar: totalPorCobrar.toFixed(2),
     vanCartera: vanCartera.toFixed(2),
+    totalesPorMoneda,
     meses,
   };
 }

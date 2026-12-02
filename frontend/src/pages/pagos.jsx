@@ -106,7 +106,7 @@ export function RegistrarPago() {
             </table>
           </details>
           <div className="grid g3 mt">
-            <Field id="montoRecibido" label={`Monto recibido (${prev.moneda === 'USD' ? 'US$' : 'S/'})`} requerido error={E.montoRecibido} tipLado="abajo"><input id="montoRecibido" inputMode="decimal" value={v.montoRecibido} onChange={f.set('montoRecibido')} placeholder={prev.totalAPagar} /></Field>
+            <Field id="montoRecibido" label={`Monto recibido (${prev.moneda === 'USD' ? 'US$' : 'S/'})`} requerido error={E.montoRecibido} tipLado="arriba"><input id="montoRecibido" inputMode="decimal" value={v.montoRecibido} onChange={f.set('montoRecibido')} placeholder={prev.totalAPagar} /></Field>
             <Field id="medioPago" label="Medio de pago"><select id="medioPago" value={v.medioPago} onChange={f.set('medioPago')}>{Object.entries(MEDIOS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>
             <Field id="numeroOperacion" label="N.º de operación" error={E.numeroOperacion}><input id="numeroOperacion" value={v.numeroOperacion} onChange={f.set('numeroOperacion')} disabled={v.medioPago === 'EFECTIVO'} /></Field>
           </div>

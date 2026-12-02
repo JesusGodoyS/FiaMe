@@ -9,11 +9,14 @@ ok 8 - Inmutabilidad: el cambio de tasa del cliente no altera compras anteriores
 ok 9 - Corte: listado con ítem de intereses por mora para deuda vencida
 ok 10 - Vista del cliente: solo lectura, sus datos, en cada tienda
 ok 11 - Auditoría: todas las operaciones quedan registradas
-ok 12 - Fechas: días entre fechas y ciclo de corte
-ok 13 - Conversión de tasas (7 decimales)
-ok 14 - Caso 1: compra en cuotas con gracia total y mora (= prueba de escritorio 7.7)
-ok 15 - Caso 2: compras a fin de mes antes y después del corte, listado de pago y mora sobre el total
-ok 16 - Caso 3: tasa efectiva TEA 20 % y mora nominal 5 % con capitalización diaria
-# tests 16
-# pass 16
+ok 12 - Tope BCRP, TCEA/VAN en compra y flujo de caja proyectado en dashboard
+ok 13 - Flujo completo desde auto-registro: registro -> login -> producto -> cliente -> venta -> corte -> pago
+ok 14 - Fechas: días entre fechas y ciclo de corte
+ok 15 - Conversión de tasas (7 decimales)
+ok 16 - Caso 1: compra en cuotas con gracia total y mora (= prueba de escritorio 7.8)
+ok 17 - Caso 2: compras a fin de mes antes y después del corte, listado de pago y mora sobre el total
+ok 18 - Caso 3: tasa efectiva TEA 20 % y mora nominal 5 % con capitalización diaria
+ok 19 - Indicadores de rentabilidad (TCEA/TIR, VAN), flujo de caja proyectado y tope BCRP
+# tests 19
+# pass 19
 # fail 0

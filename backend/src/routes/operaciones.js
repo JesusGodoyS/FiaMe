@@ -107,12 +107,19 @@ router.get('/dashboard', async (req, res, next) => {
          JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
         WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
         GROUP BY c.moneda ORDER BY c.moneda`, [t]);
+    const cobradoPorMoneda = await query(
+      `SELECT cc.moneda, COALESCE(SUM(p.monto_total_pagado),0) AS cobrado
+         FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id
+         JOIN cliente cl ON cl.id = cc.cliente_id
+        WHERE cl.tienda_id = $1
+        GROUP BY cc.moneda ORDER BY cc.moneda`, [t]);
     const flujoCaja = M.proyectarFlujoCaja(pendientes.rows, fecha, config.cokReferencialAnual);
     res.json({
       ...a.rows[0],
       cartera: M.r2(a.rows[0].cartera).toFixed(2),
       cobrado: M.r2(a.rows[0].cobrado).toFixed(2),
       porMoneda: porMoneda.rows.map((r) => ({ moneda: r.moneda, cartera: M.r2(r.cartera).toFixed(2) })),
+      cobradoPorMoneda: cobradoPorMoneda.rows.map((r) => ({ moneda: r.moneda, cobrado: M.r2(r.cobrado).toFixed(2) })),
       flujoCaja,
       cortes: proximos.rows,
     });

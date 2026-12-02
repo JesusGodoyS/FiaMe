@@ -20,7 +20,7 @@ export function Clientes() {
       <div className="card">
         <div className="grid g3">
           <Field id="q" label="Buscar" className="span2"><input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI o nombre" /></Field>
-          <Field id="situacion" label="Situación" tipLado="abajo">
+          <Field id="situacion" label="Situación" tipLado="der">
             <select id="situacion" value={situacion} onChange={(e) => setSituacion(e.target.value)}>
               <option value="TODAS">Todas</option>{Object.entries(SITUACION).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
             </select>
@@ -159,7 +159,7 @@ export function ClienteFicha() {
             <Field id="diaPago" label="Día de pago" requerido error={E.diaPago} tipLado="der"><input id="diaPago" type="number" min={1} max={28} value={v.diaPago} onChange={f.set('diaPago')} /></Field>
           </div>
           {tea != null && tea > 0.16 && (
-            <Alerta tipo="warn">Referencia legal (Art. 1243 C.C. / Circular N.° 021-2007-BCRP): la TEA ingresada ({(tea * 100).toFixed(2)} %) supera la TAMN referencial (~16 %) para operaciones ajenas al sistema financiero; el sistema bloquea automáticamente cualquier TEA superior al tope BCRP parametrizado (113.21 % por defecto).</Alerta>
+            <Alerta tipo="warn">Referencia legal (Art. 1243 C.C. / Circular N.° 0008-2021-BCRP): la TEA compensatoria ({(tea * 100).toFixed(2)} %) y la tasa moratoria (tope legal de producción: 15 % del tope compensatorio) deben respetar los límites vigentes del BCRP; el sistema bloquea automáticamente toda tasa que supere el tope parametrizado (113.21 % TEA por defecto para validación académica).</Alerta>
           )}
         </div>
         <Alerta tipo="bad">{f.error}</Alerta>

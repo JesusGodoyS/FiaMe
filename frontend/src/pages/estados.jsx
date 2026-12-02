@@ -44,7 +44,7 @@ export function EstadoCuentaVista({ ec, acciones }) {
           </div>
         </div>
         <div className="kpi">
-          <div className="k">Fecha de pago <Tip texto={ayuda('estadoCuenta', 'fechaPago')} abajo /></div>
+          <div className="k">Fecha de pago <Tip texto={ayuda('estadoCuenta', 'fechaPago')} lado="der" /></div>
           <div className="v" style={{ fontSize: 28, color: 'var(--ink)' }}>{fecha(ec.fecha_pago_esperada)}</div>
           <div className="s">{ec.estado === 'PAGADO' ? 'Cancelado' : restantes >= 0 ? (restantes === 1 ? 'Falta 1 día para el vencimiento' : `Faltan ${restantes} días para el vencimiento`) : (restantes === -1 ? 'Vencido hace 1 día' : `Vencido hace ${-restantes} días`)}</div>
           <div className="mt">{acciones}</div>
