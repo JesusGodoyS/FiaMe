@@ -130,6 +130,6 @@ Resultados verificados al céntimo:
 | Tasa congelada en cada compra | `services/ventas.js` (INSERT en `compra`) y `db/schema.sql` |
 | Listado de pago en la fecha de corte, con mora | `services/corte.js` y `motor.js` → `calcularListadoPago` |
 | Sin pagos parciales; prelación mora → interés → capital | `services/pagos.js`, `motor.js` → `validarMontoPago`, `imputarPrelacion` |
-| Multi-tienda, multimoneda (PEN/USD), login y perfiles | `middleware/auth.js`, `routes/*.js`, `frontend/src/formato.js` |
+| Multi-tienda, multimoneda (PEN/USD), auto-registro (`/registro`), login y perfiles | `routes/auth.js`, `middleware/auth.js`, `routes/*.js`, `frontend/src/pages/Registro.jsx` |
 | Ayuda en cada campo | `frontend/src/ayuda.js`, `frontend/src/ui/ui.jsx` |
 | Registro de operaciones | `backend/src/auditoria.js` (tabla `auditoria`) |

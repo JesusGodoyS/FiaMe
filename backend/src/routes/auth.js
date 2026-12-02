@@ -3,11 +3,60 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
-const { query } = require('../db');
+const { query, tx } = require('../db');
+const V = require('../validar');
+const { conflicto, rechazo } = require('../errores');
 const { autenticar } = require('../middleware/auth');
 const { registrar } = require('../auditoria');
 
 const PERFIL_A_ROL = { COMERCIANTE: 'ADMIN_NEGOCIO', CLIENTE: 'CLIENTE', ADMIN_SISTEMA: 'ADMIN_SISTEMA' };
+
+// Inscripción pública de un nuevo usuario comerciante (login y password) con su comercio.
+router.post('/registro', async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const t = {
+      ruc: V.patron(b.ruc, 'ruc', 'El RUC', /^(10|15|17|20)\d{9}$/, 'El RUC debe tener 11 dígitos y empezar con 10, 15, 17 o 20'),
+      razonSocial: V.texto(b.razonSocial, 'razonSocial', 'La razón social', { max: 150 }),
+      nombreComercial: V.texto(b.nombreComercial, 'nombreComercial', 'El nombre comercial', { max: 100 }),
+      giroNegocio: V.texto(b.giroNegocio, 'giroNegocio', 'El giro del negocio', { max: 60 }),
+      direccion: V.texto(b.direccion, 'direccion', 'La dirección', { max: 200 }),
+      telefono: V.patron(b.telefono, 'telefono', 'El teléfono', /^9\d{8}$|^0\d{6,8}$/, 'El teléfono debe ser un celular de 9 dígitos o un fijo con código', false),
+      correo: V.patron(b.correo, 'correo', 'El correo', /^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Correo no válido', false),
+    };
+    const username = V.usuario(b.username, 'username');
+    const password = V.password(b.password, 'password');
+    if (b.confirmarPassword !== undefined && b.confirmarPassword !== password) {
+      throw rechazo('Las contraseñas no coinciden', 'confirmarPassword');
+    }
+    const r = await tx(async (db) => {
+      if ((await db.query('SELECT 1 FROM tienda WHERE ruc = $1', [t.ruc])).rows[0]) {
+        throw conflicto('Ya existe una tienda registrada con ese RUC', 'ruc');
+      }
+      if ((await db.query('SELECT 1 FROM usuario WHERE lower(username) = lower($1)', [username])).rows[0]) {
+        throw conflicto('Ese usuario ya está en uso en la plataforma', 'username');
+      }
+      const tr = await db.query(
+        `INSERT INTO tienda (ruc, razon_social, nombre_comercial, giro_negocio, direccion, telefono, correo)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [t.ruc, t.razonSocial, t.nombreComercial, t.giroNegocio, t.direccion, t.telefono, t.correo],
+      );
+      const tienda = tr.rows[0];
+      const ur = await db.query(
+        "INSERT INTO usuario (tienda_id, username, password_hash, rol) VALUES ($1,$2,$3,'ADMIN_NEGOCIO') RETURNING id, username, rol, tienda_id",
+        [tienda.id, username, await bcrypt.hash(password, config.bcryptRounds)],
+      );
+      const u = ur.rows[0];
+      await registrar(db, { id: u.id, tiendaId: tienda.id }, 'REGISTRO_USUARIO', 'tienda', tienda.id, { username: u.username, ruc: t.ruc });
+      return {
+        ok: true,
+        usuario: { id: u.id, username: u.username, rol: u.rol, tiendaId: tienda.id, tienda: tienda.nombre_comercial },
+        tienda,
+      };
+    });
+    return res.status(201).json(r);
+  } catch (e) { return next(e); }
+});
 
 // Inicio de sesión con usuario y contraseña (Bcrypt) y perfil de acceso.
 router.post('/login', async (req, res, next) => {

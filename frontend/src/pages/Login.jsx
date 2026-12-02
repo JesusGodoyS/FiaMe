@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { post } from '../api';
 import { useAuth, INICIO } from '../auth';
 import { Field, PantallaCtx, Tip, Alerta, BotonAyuda } from '../ui/ui';
@@ -8,8 +8,10 @@ import { ayuda } from '../ayuda';
 export default function Login({ admin = false }) {
   const { entrar } = useAuth();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const registrado = params.get('registrado') || '';
   const [perfil, setPerfil] = useState('COMERCIANTE');
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(registrado);
   const [password, setPassword] = useState('');
   const [ver, setVer] = useState(false);
   const [error, setError] = useState('');
@@ -38,6 +40,7 @@ export default function Login({ admin = false }) {
           <form className="der" onSubmit={enviar}>
             <div className="row"><h2 style={{ margin: 0, fontSize: 22 }}>{admin ? 'Administrador de la plataforma' : 'Bienvenido de vuelta'}</h2><span className="spacer" /><BotonAyuda /></div>
             <p className="sub" style={{ marginTop: 6 }}>Ingresa con tu usuario y contraseña.</p>
+            {registrado && <Alerta tipo="ok">Cuenta registrada correctamente para <b>{registrado}</b>. Inicia sesión con tu contraseña.</Alerta>}
             <div className="grid" style={{ gap: 16 }}>
               {!admin && (
                 <Field id="perfil" label="Selecciona tu perfil de acceso" tipLado="der">
@@ -62,7 +65,8 @@ export default function Login({ admin = false }) {
               <div className="row muted" style={{ justifyContent: 'center', fontSize: 12.5 }}>
                 {admin ? <Link to="/login">Volver al acceso de comercios y clientes</Link> : (
                   <>
-                    <span>¿No tienes cuenta? Pide a tu tienda que te registre.</span><Tip texto={ayuda('login', 'sinCuenta')} />
+                    <span style={{ width: '100%', textAlign: 'center' }}>¿Nuevo comercio? <Link to="/registro"><b>Inscríbete aquí</b></Link> <Tip texto={ayuda('login', 'registro')} /></span>
+                    <span>¿Eres cliente? Pide a tu tienda que active tu acceso.</span><Tip texto={ayuda('login', 'sinCuenta')} />
                     <span style={{ width: '100%', textAlign: 'center' }}><Link to="/login/admin">Administrador de plataforma</Link> <Tip texto={ayuda('login', 'adminLink')} /></span>
                   </>
                 )}

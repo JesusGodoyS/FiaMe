@@ -8,6 +8,7 @@ import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
 import Login from './pages/Login';
+import Registro from './pages/Registro';
 import { Tiendas, TiendaForm, Auditoria } from './pages/admin';
 import Inicio from './pages/Inicio';
 import { Clientes, ClienteFicha } from './pages/clientes';
@@ -74,6 +75,7 @@ function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/login/admin" element={<Login admin />} />
+      <Route path="/registro" element={<Registro />} />
       <Route path="/password" element={<Privada><CambiarPassword /></Privada>} />
       <Route path="/admin/tiendas" element={A(<Tiendas />)} />
       <Route path="/admin/tiendas/nueva" element={A(<TiendaForm />)} />

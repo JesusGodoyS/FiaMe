@@ -126,7 +126,7 @@ export function useForm(inicial) {
 }
 
 const ETIQUETAS = {
-  perfil: 'Perfil de acceso', username: 'Usuario', password: 'Contraseña', adminLink: 'Administrador de plataforma', sinCuenta: '¿No tienes cuenta?',
+  perfil: 'Perfil de acceso', username: 'Usuario', password: 'Contraseña', confirmarPassword: 'Confirmar contraseña', registro: 'Inscribir nuevo comercio', adminLink: 'Administrador de plataforma', sinCuenta: '¿Eres cliente?',
   q: 'Buscar', estado: 'Estado', acciones: 'Acciones', ruc: 'RUC', razonSocial: 'Razón social', nombreComercial: 'Nombre comercial',
   giroNegocio: 'Giro del negocio', direccion: 'Dirección', telefono: 'Teléfono', correo: 'Correo', usuarioAdmin: 'Usuario del administrador del negocio',
   passwordTemporal: 'Contraseña temporal', motivo: 'Motivo', confirmar: 'Confirmación', clientes: 'Clientes', cartera: 'Cartera pendiente',

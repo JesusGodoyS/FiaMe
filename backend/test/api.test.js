@@ -135,3 +135,64 @@ test('Tope BCRP, TCEA/VAN en compra y flujo de caja proyectado en dashboard', as
   const dash = (await as('rosa')(api.get('/api/dashboard?fecha=2026-11-25'))).body;
   assert.ok(dash.flujoCaja && Array.isArray(dash.flujoCaja.meses) && dash.flujoCaja.meses.length > 0);
 });
+
+test('Flujo completo desde auto-registro: registro -> login -> producto -> cliente -> venta -> corte -> pago', async () => {
+  // 1. Registro público de nuevo usuario comerciante (login y password)
+  const reg = await api.post('/api/auth/registro').send({
+    ruc: '10498877665', razonSocial: 'Bodega Don Pepe E.I.R.L.', nombreComercial: 'Bodega Don Pepe',
+    giroNegocio: 'Bodega', direccion: 'Av. Brasil 1200, Breña', telefono: '987000111', correo: 'pepe@bodega.pe',
+    username: 'bodega.pepe', password: 'Password2026!', confirmarPassword: 'Password2026!',
+  });
+  assert.equal(reg.status, 201);
+  assert.equal(reg.body.usuario.username, 'bodega.pepe');
+  // Rechaza usuario duplicado
+  const dup = await api.post('/api/auth/registro').send({
+    ruc: '10498877666', razonSocial: 'Otro', nombreComercial: 'Otro', giroNegocio: 'Bodega',
+    direccion: 'Av. Lima 10', username: 'bodega.pepe', password: 'Password2026!',
+  });
+  assert.equal(dup.status, 409);
+
+  // 2. Inicio de sesión con el usuario recién creado
+  const lg = await login('bodega.pepe', 'Password2026!', 'COMERCIANTE');
+  assert.equal(lg.status, 200);
+  const authPepe = (req) => req.set('Authorization', `Bearer ${lg.body.token}`);
+
+  // 3. Ejecución completa del proceso financiero registrado en BD
+  const prod = await authPepe(api.post('/api/productos').send({
+    codigo: 'REF-01', descripcion: 'Refrigeradora 250 L', marca: 'LG', unidadMedida: 'UND',
+    precioContado: '950.00', precioCredito: '1000.00', permiteFinDeMes: false, permiteCuotas: true,
+  }));
+  assert.equal(prod.status, 201);
+
+  const cli = await authPepe(api.post('/api/clientes').send({
+    dni: '71223344', nombres: 'Ana', apellidos: 'Soto Paredes', consentimientoDatos: true,
+    moneda: 'PEN', limiteCredito: '1500.00', maxMeses: 6,
+    tipoTasa: 'NOMINAL', tasaInteres: '36', capDias: 30,
+    tipoTasaMora: 'EFECTIVA', tasaMora: '36', diaCorte: 20, horaCorte: '23:59', diaPago: 26,
+    usuarioCliente: 'ana.soto', passwordCliente: 'Cliente2026!',
+  }));
+  assert.equal(cli.status, 201);
+
+  const vta = await authPepe(api.post('/api/ventas').send({
+    clienteId: cli.body.id, fechaHora: '2026-09-15T10:00', modalidad: 'CUOTAS', nCuotas: 3,
+    items: [{ productoId: prod.body.id, cantidad: 1 }],
+  }));
+  assert.equal(vta.status, 201);
+  assert.equal(vta.body.capitalCapitalizado, '1010.90');
+  assert.equal(vta.body.tcea, '0.4258348');
+
+  const crt = await authPepe(api.post('/api/cortes').send({ fechaCorte: '2026-10-20' }));
+  assert.equal(crt.status, 200);
+  assert.equal(crt.body.generados[0].totalExigible, '357.38');
+
+  const pago = await authPepe(api.post('/api/pagos').send({
+    clienteId: cli.body.id, fechaPago: '2026-10-31', montoRecibido: '358.91', medioPago: 'YAPE', numeroOperacion: '99881122',
+  }));
+  assert.equal(pago.status, 201);
+  assert.equal(pago.body.moraPagada, '1.53');
+  assert.equal(pago.body.numeroOperacion, '99881122');
+
+  // El cliente recién inscrito también inicia sesión y consulta su estado en solo lectura
+  const lgAna = await login('ana.soto', 'Cliente2026!', 'CLIENTE');
+  assert.equal(lgAna.status, 200);
+});
