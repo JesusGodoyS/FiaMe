@@ -81,38 +81,40 @@ router.get('/dashboard', async (req, res, next) => {
   try {
     const t = req.usuario.tiendaId;
     const fecha = req.query.fecha || F.hoy();
-    const a = await query(
-      `SELECT (SELECT COUNT(*)::int FROM cliente WHERE tienda_id = $1 AND activo) AS clientes,
-              (SELECT COUNT(*)::int FROM producto WHERE tienda_id = $1 AND activo) AS productos,
-              (SELECT COALESCE(SUM(q.amortizacion),0) FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
-                 JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
-                WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE') AS cartera,
-              (SELECT COUNT(DISTINCT cl.id)::int FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
-                 JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
-                WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE' AND q.fecha_vencimiento < $2) AS en_mora,
-              (SELECT COALESCE(SUM(monto_total_pagado),0) FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id
-                 JOIN cliente cl ON cl.id = cc.cliente_id WHERE cl.tienda_id = $1) AS cobrado`, [t, fecha]);
-    const proximos = await query(
-      `SELECT cc.dia_corte, COUNT(*)::int AS clientes FROM cliente cl JOIN cuenta_credito cc ON cc.cliente_id = cl.id
-        WHERE cl.tienda_id = $1 AND cl.activo GROUP BY cc.dia_corte ORDER BY cc.dia_corte`, [t]);
-    const pendientes = await query(
-      `SELECT q.fecha_vencimiento, q.amortizacion, q.interes, c.moneda
-         FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
-         JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
-        WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
-        ORDER BY q.fecha_vencimiento`, [t]);
-    const porMoneda = await query(
-      `SELECT c.moneda, COALESCE(SUM(q.amortizacion),0) AS cartera
-         FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
-         JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
-        WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
-        GROUP BY c.moneda ORDER BY c.moneda`, [t]);
-    const cobradoPorMoneda = await query(
-      `SELECT cc.moneda, COALESCE(SUM(p.monto_total_pagado),0) AS cobrado
-         FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id
-         JOIN cliente cl ON cl.id = cc.cliente_id
-        WHERE cl.tienda_id = $1
-        GROUP BY cc.moneda ORDER BY cc.moneda`, [t]);
+    const [a, proximos, pendientes, porMoneda, cobradoPorMoneda] = await Promise.all([
+      query(
+        `SELECT (SELECT COUNT(*)::int FROM cliente WHERE tienda_id = $1 AND activo) AS clientes,
+                (SELECT COUNT(*)::int FROM producto WHERE tienda_id = $1 AND activo) AS productos,
+                (SELECT COALESCE(SUM(q.amortizacion),0) FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+                   JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+                  WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE') AS cartera,
+                (SELECT COUNT(DISTINCT cl.id)::int FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+                   JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+                  WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE' AND q.fecha_vencimiento < $2) AS en_mora,
+                (SELECT COALESCE(SUM(monto_total_pagado),0) FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id
+                   JOIN cliente cl ON cl.id = cc.cliente_id WHERE cl.tienda_id = $1) AS cobrado`, [t, fecha]),
+      query(
+        `SELECT cc.dia_corte, COUNT(*)::int AS clientes FROM cliente cl JOIN cuenta_credito cc ON cc.cliente_id = cl.id
+          WHERE cl.tienda_id = $1 AND cl.activo GROUP BY cc.dia_corte ORDER BY cc.dia_corte`, [t]),
+      query(
+        `SELECT q.fecha_vencimiento, q.amortizacion, q.interes, c.moneda
+           FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+           JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+          WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
+          ORDER BY q.fecha_vencimiento`, [t]),
+      query(
+        `SELECT c.moneda, COALESCE(SUM(q.amortizacion),0) AS cartera
+           FROM cronograma_cuotas q JOIN compra c ON c.id = q.compra_id
+           JOIN cuenta_credito cc ON cc.id = c.cuenta_credito_id JOIN cliente cl ON cl.id = cc.cliente_id
+          WHERE cl.tienda_id = $1 AND q.estado = 'PENDIENTE'
+          GROUP BY c.moneda ORDER BY c.moneda`, [t]),
+      query(
+        `SELECT cc.moneda, COALESCE(SUM(p.monto_total_pagado),0) AS cobrado
+           FROM pago p JOIN cuenta_credito cc ON cc.id = p.cuenta_credito_id
+           JOIN cliente cl ON cl.id = cc.cliente_id
+          WHERE cl.tienda_id = $1
+          GROUP BY cc.moneda ORDER BY cc.moneda`, [t]),
+    ]);
     const flujoCaja = M.proyectarFlujoCaja(pendientes.rows, fecha, config.cokReferencialAnual);
     res.json({
       ...a.rows[0],

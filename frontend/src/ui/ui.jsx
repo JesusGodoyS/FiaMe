@@ -79,7 +79,7 @@ export function BotonAyuda() {
       {abierto && (
         <div className="overlay" style={{ placeItems: 'stretch end', padding: 0 }} onMouseDown={(e) => e.target === e.currentTarget && setAbierto(false)}>
           <aside className="drawer" aria-label="Ayuda de la pantalla">
-            <div className="row"><h2 style={{ margin: 0 }}>Ayuda · {a.titulo}</h2><span className="spacer" /><button className="btn-light btn-sm" onClick={() => setAbierto(false)}>Cerrar</button></div>
+            <div className="row" style={{ flexWrap: 'nowrap' }}><h2 style={{ margin: 0, fontSize: 16 }}>Ayuda · {a.titulo}</h2><span className="spacer" /><button className="btn-light btn-sm" onClick={() => setAbierto(false)}>Cerrar</button></div>
             <p className="muted">{a.descripcion}</p>
             <dl>{Object.entries(a.campos).map(([k, v]) => (<div key={k}><dt>{ETIQUETAS[k] || k}</dt><dd>{v}</dd></div>))}</dl>
           </aside>
@@ -101,7 +101,7 @@ export function Encabezado({ titulo, sub, children }) {
 
 export function Alerta({ tipo = 'info', children }) {
   if (!children) return null;
-  return <div className={`alert a-${tipo}`} role={tipo === 'bad' ? 'alert' : 'status'}>{children}</div>;
+  return <div className={`alert a-${tipo}`} role={tipo === 'bad' ? 'alert' : 'status'}><div style={{ flex: 1, minWidth: 0 }}>{children}</div></div>;
 }
 
 export function Badge({ children, tipo = '' }) {

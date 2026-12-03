@@ -29,31 +29,33 @@ export function Catalogo() {
           <Field id="estado" label="Estado"><select id="estado" value={estado} onChange={(e) => setEstado(e.target.value)}><option value="ACTIVOS">Activos</option><option value="BAJA">De baja</option><option value="TODOS">Todos</option></select></Field>
         </div>
       </div>
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table>
-          <thead><tr><th /><th>Código</th><th>Producto</th><th>Unidad</th><th className="num">P. contado</th><th className="num">P. crédito</th><Th id="modalidad">Modalidad</Th><Th id="estado">Estado</Th><th /></tr></thead>
-          <tbody>
-            {lista.map((p) => (
-              <tr key={p.id}>
-                <td><Miniatura url={p.imagen_url} /></td><td className="mono">{p.codigo}</td>
-                <td><b>{p.descripcion}</b><div className="muted" style={{ fontSize: 12 }}>{[p.marca, p.proveedor].filter(Boolean).join(' · ')}</div></td>
-                <td>{UNIDADES[p.unidad_medida]}</td><td className="num">{dinero(p.precio_contado)}</td><td className="num"><b>{dinero(p.precio_credito)}</b></td>
-                <td><div className="chips">{p.permite_fin_de_mes && <span className="chip">Fin de mes</span>}{p.permite_cuotas && <span className="chip on">Cuotas</span>}</div></td>
-                <td>{p.activo ? <Badge tipo="b-ok">Activo</Badge> : <Badge>De baja</Badge>}</td>
-                <td><div className="row" style={{ gap: 6 }}>
-                  <Link className="btn btn-light btn-sm" to={`/negocio/catalogo/${p.id}`}>Editar</Link>
-                  {p.activo ? <button className="btn-danger btn-sm" onClick={() => setBaja(p)}>Baja</button> : <button className="btn-light btn-sm" onClick={async () => { await post(`/productos/${p.id}/reactivar`); cargar(); }}>Reactivar</button>}
-                </div></td>
-              </tr>
-            ))}
-            {lista.length === 0 && <tr><td colSpan={9} className="muted">No hay productos con ese criterio.</td></tr>}
-          </tbody>
-        </table>
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th /><th>Código</th><th>Producto</th><th>Unidad</th><th className="num">P. contado</th><th className="num">P. crédito</th><Th id="modalidad">Modalidad</Th><Th id="estado">Estado</Th><th /></tr></thead>
+            <tbody>
+              {lista.map((p) => (
+                <tr key={p.id}>
+                  <td><Miniatura url={p.imagen_url} /></td><td className="mono">{p.codigo}</td>
+                  <td><b>{p.descripcion}</b><div className="muted" style={{ fontSize: 12 }}>{[p.marca, p.proveedor].filter(Boolean).join(' · ')}</div></td>
+                  <td>{UNIDADES[p.unidad_medida]}</td><td className="num mono">{dinero(p.precio_contado)}</td><td className="num mono"><b>{dinero(p.precio_credito)}</b></td>
+                  <td><div className="chips">{p.permite_fin_de_mes && <span className="chip">Fin de mes</span>}{p.permite_cuotas && <span className="chip on">Cuotas</span>}</div></td>
+                  <td>{p.activo ? <Badge tipo="b-ok">Activo</Badge> : <Badge>De baja</Badge>}</td>
+                  <td><div className="row" style={{ gap: 6 }}>
+                    <Link className="btn btn-light btn-sm" to={`/negocio/catalogo/${p.id}`}>Editar</Link>
+                    {p.activo ? <button className="btn-danger btn-sm" onClick={() => setBaja(p)}>Baja</button> : <button className="btn-light btn-sm" onClick={async () => { await post(`/productos/${p.id}/reactivar`); cargar(); }}>Reactivar</button>}
+                  </div></td>
+                </tr>
+              ))}
+              {lista.length === 0 && <tr><td colSpan={9} className="muted">No hay productos con ese criterio.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
       {baja && (
         <Modal titulo={`Dar de baja: ${baja.descripcion}`} onClose={() => setBaja(null)}>
           <p className="muted">El producto dejará de ofrecerse en nuevas ventas. Las compras anteriores conservan su precio y descripción.</p>
-          <div className="row"><span className="spacer" /><button className="btn-light" onClick={() => setBaja(null)}>Cancelar</button><button className="btn-primary" onClick={async () => { await post(`/productos/${baja.id}/baja`, {}); setBaja(null); cargar(); }}>Confirmar baja</button></div>
+          <div className="row"><span className="spacer" /><button className="btn-light" onClick={() => setBaja(null)}>Cancelar</button><button className="btn-danger-solid" onClick={async () => { await post(`/productos/${baja.id}/baja`, {}); setBaja(null); cargar(); }}>Confirmar baja</button></div>
         </Modal>
       )}
     </PantallaCtx.Provider>

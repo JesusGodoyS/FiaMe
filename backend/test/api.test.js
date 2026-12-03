@@ -196,3 +196,51 @@ test('Flujo completo desde auto-registro: registro -> login -> producto -> clien
   const lgAna = await login('ana.soto', 'Cliente2026!', 'CLIENTE');
   assert.equal(lgAna.status, 200);
 });
+
+test('Login unificado, cabeceras de seguridad, 22P02 -> 400 y simulador solo lectura del cliente', async () => {
+  // 1. Login unificado (sin enviar perfil) resuelve automáticamente cada rol
+  const lgAdmin = await login('admin', 'Admin2026!');
+  const lgComercio = await login('rosa.bodega', 'Rosa2026!');
+  const lgCliente = await login('carlos.ruiz', 'Cliente2026!');
+  assert.equal(lgAdmin.body.usuario.rol, 'ADMIN_SISTEMA');
+  assert.equal(lgComercio.body.usuario.rol, 'ADMIN_NEGOCIO');
+  assert.equal(lgCliente.body.usuario.rol, 'CLIENTE');
+  assert.equal(lgAdmin.headers['x-powered-by'], undefined);
+  assert.equal(lgAdmin.headers['x-content-type-options'], 'nosniff');
+
+  // 2. Parámetro numérico inválido devuelve 400 (no 500)
+  const badId = await as('rosa')(api.get('/api/clientes/no-es-numero'));
+  assert.equal(badId.status, 400);
+
+  // 3. Vista de compra del cliente oculta VAN/TIR del comercio
+  const tiendas = (await as('carlos')(api.get('/api/mi/tiendas'))).body;
+  const bodega = tiendas.find((t) => t.nombre_comercial.startsWith('Bodega'));
+  const misCompras = (await as('carlos')(api.get(`/api/mi/compras?tiendaId=${bodega.id}`))).body;
+  assert.ok(misCompras.length > 0);
+  const detCli = (await as('carlos')(api.get(`/api/mi/compras/${misCompras[0].id}?tiendaId=${bodega.id}`))).body;
+  assert.ok(detCli.tcea_calculada);
+  assert.equal(detCli.van_referencial, undefined);
+  assert.equal(detCli.tir_calculada, undefined);
+
+  // 4. Simulador solo lectura del cliente: calcula exactamente sin escribir en BD ni exponer VAN
+  const prods = (await as('carlos')(api.get(`/api/mi/productos?tiendaId=${bodega.id}`))).body;
+  const licuadora = prods.find((p) => p.codigo === 'LIC-500');
+  assert.ok(licuadora);
+  const antes = Number((await pool.query('SELECT COUNT(*)::int AS n FROM compra')).rows[0].n);
+  const sim = await as('carlos')(api.post(`/api/mi/simular?tiendaId=${bodega.id}`).send({
+    clienteId: demo.juan.id, // intento malicioso de suplantar otro cliente: debe ignorarse
+    fechaHora: '2026-11-24T10:00',
+    modalidad: 'CUOTAS',
+    nCuotas: 3,
+    items: [{ productoId: licuadora.id, cantidad: 1 }],
+  }));
+  assert.equal(sim.status, 200);
+  assert.equal(sim.body.soloReferencial, true);
+  assert.equal(sim.body.monto, '199.00');
+  assert.equal(sim.body.cronograma.length, 3);
+  assert.ok(sim.body.tcea);
+  assert.equal(sim.body.van, undefined);
+  assert.equal(sim.body.tir, undefined);
+  const despues = Number((await pool.query('SELECT COUNT(*)::int AS n FROM compra')).rows[0].n);
+  assert.equal(despues, antes);
+});

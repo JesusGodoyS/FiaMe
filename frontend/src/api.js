@@ -12,15 +12,20 @@ export function getToken() {
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`/api${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor. Verifica tu conexión e intenta nuevamente.', 0);
+  }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/auth/login') {
     try { sessionStorage.clear(); } catch { /* sin almacenamiento */ }
-    if (!location.pathname.startsWith('/login')) location.href = '/login';
+    if (!location.pathname.startsWith('/login')) location.href = '/login?expirada=1';
   }
   if (!res.ok) throw new ApiError(data.error || 'Error inesperado', res.status, data.campo);
   return data;

@@ -7,7 +7,16 @@ types.setTypeParser(1700, (v) => v);
 types.setTypeParser(1082, (v) => v);
 types.setTypeParser(1114, (v) => v.replace(' ', 'T').slice(0, 16));
 
-const pool = new Pool({ connectionString: config.databaseUrl, ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined });
+const pool = new Pool({
+  connectionString: config.databaseUrl,
+  ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+});
+pool.on('error', (err) => {
+  console.error('Error inesperado en conexión inactiva de PostgreSQL:', err.message);
+});
 
 async function query(text, params) {
   return pool.query(text, params);

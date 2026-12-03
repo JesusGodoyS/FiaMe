@@ -7,12 +7,10 @@
 export const AYUDA = {
   login: {
     titulo: 'Iniciar sesión',
-    descripcion: 'Ingresa con el usuario y la contraseña que te entregaron. El sistema te lleva a las funciones de tu perfil.',
+    descripcion: 'Ingresa con tu usuario y contraseña. FiaMe detecta automáticamente tu perfil (comerciante, cliente o administrador) y te lleva a tu panel.',
     campos: {
-      perfil: 'Elige Comerciante si administras una tienda, o Cliente si solo quieres consultar tu deuda.',
-      username: 'Usuario que te entregó la plataforma (comercios) o tu tienda (clientes).',
+      username: 'Usuario asignado por la plataforma (comercios y administradores) o por tu tienda (clientes).',
       password: 'Mínimo 8 caracteres. Se guarda cifrada (bcrypt): nadie, ni la tienda, puede verla.',
-      adminLink: 'Acceso exclusivo del administrador del sistema FiaMe.',
       registro: 'Inscribe un nuevo comercio con su usuario (login) y contraseña para operar de inmediato.',
       sinCuenta: 'Si eres vecino cliente, pide a tu tienda que registre tu usuario de consulta.',
     },
@@ -180,6 +178,13 @@ export const AYUDA = {
       estado: 'Pendiente o pagada.',
     },
   },
+  compras: {
+    titulo: 'Compras al crédito',
+    descripcion: 'Listado de ventas al crédito registradas por tu tienda. Cada compra conserva congelada la tasa pactada al momento de la operación.',
+    campos: {
+      cliente: 'Filtra las compras registradas para un cliente específico.',
+    },
+  },
   corte: {
     titulo: 'Corte del ciclo y listados de pago',
     descripcion: 'Genera en la fecha de corte el listado de pago de cada cliente: compras ordenadas por fecha, intereses por los días hasta la fecha de pago y mora si hay deuda vencida.',
@@ -263,15 +268,36 @@ export const AYUDA = {
       condiciones: 'Día de corte (cierre del ciclo) y día de pago de cada mes.',
     },
   },
+  misEstados: {
+    titulo: 'Mis estados de cuenta',
+    descripcion: 'Listados de pago generados por tu tienda en cada fecha de corte.',
+    campos: {
+      total: 'Total exacto a pagar hasta la fecha límite sin intereses moratorios.',
+      estado: 'Pendiente: aún no se paga. Pagado: cancelado por completo.',
+    },
+  },
   misCompras: {
     titulo: 'Mis compras',
-    descripcion: 'Compras fiadas que registraste en la tienda, con su plan de pagos.',
+    descripcion: 'Compras fiadas registradas por tu tienda a tu nombre, con su plan de pagos.',
     campos: { modalidad: 'Fin de mes o en cuotas.', estado: 'Vigente: aún tiene cuotas pendientes. Cancelada: pagada por completo.' },
   },
   misPagos: {
     titulo: 'Mis pagos',
     descripcion: 'Pagos que realizaste y cómo se aplicaron.',
     campos: { desglose: 'El pago cubrió primero la mora, luego el interés y al final el capital.' },
+  },
+  miSimulador: {
+    titulo: 'Simulador de compra al crédito',
+    descripcion: 'Calcula de forma referencial tus cuotas, intereses y TCEA antes de comprar en la tienda. No registra compras ni genera deuda.',
+    campos: {
+      modalidad: 'Fin de mes: un solo pago en la próxima fecha de pago. Cuotas: cuotas mensuales iguales con el método francés vencido.',
+      nCuotas: 'Solo en la modalidad Cuotas: desde 1 hasta el plazo máximo pactado con tu tienda.',
+      producto: 'Productos o servicios activos del catálogo de tu tienda habilitados para la modalidad elegida.',
+      cantidad: 'Número entero, 1 o más.',
+      ciclo: 'Fecha de corte y fecha de pago de referencia que le corresponderían a la compra hoy.',
+      dias: 'Días desde hoy hasta la fecha de pago de referencia. En cuotas se capitalizan (gracia total); a fin de mes se cobran como interés.',
+      tcea: 'Tasa de Costo Efectivo Anual (TCEA) referencial de la compra con 7 decimales.',
+    },
   },
   password: {
     titulo: 'Cambiar contraseña',

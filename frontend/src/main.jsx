@@ -17,7 +17,7 @@ import Venta from './pages/Venta';
 import { CompraDetalle, Compras } from './pages/compras';
 import { Corte, EstadosCuenta, EstadoCuentaDetalle } from './pages/estados';
 import { RegistrarPago, Pagos, PagoDetalle } from './pages/pagos';
-import { MiResumen, MisEstados, MiEstado, MisCompras, MiCompra, MisPagos, MiPago } from './pages/cliente';
+import { MiResumen, MisEstados, MiEstado, MisCompras, MiCompra, MisPagos, MiPago, MiSimulador } from './pages/cliente';
 import CambiarPassword from './pages/CambiarPassword';
 import { AuthProvider, useAuth, INICIO } from './auth';
 
@@ -27,22 +27,30 @@ const MENU = {
     ['Operación', [['/negocio', 'Inicio'], ['/negocio/venta', 'Venta al crédito'], ['/negocio/corte', 'Corte del ciclo'], ['/negocio/pago', 'Registrar pago']]],
     ['Gestión', [['/negocio/clientes', 'Clientes'], ['/negocio/catalogo', 'Catálogo'], ['/negocio/compras', 'Compras'], ['/negocio/estados', 'Estados de cuenta'], ['/negocio/pagos', 'Pagos'], ['/negocio/auditoria', 'Auditoría']]],
   ],
-  CLIENTE: [['Mi crédito', [['/mi', 'Mi cuenta'], ['/mi/estados', 'Estados de cuenta'], ['/mi/compras', 'Mis compras'], ['/mi/pagos', 'Mis pagos']]]],
+  CLIENTE: [['Mi crédito', [['/mi', 'Mi cuenta'], ['/mi/estados', 'Estados de cuenta'], ['/mi/compras', 'Mis compras'], ['/mi/pagos', 'Mis pagos'], ['/mi/simular', 'Simular compra']]]],
 };
+const EXACTOS = new Set(['/negocio', '/mi', '/admin/tiendas']);
 const ROL_TEXTO = { ADMIN_SISTEMA: 'Administrador del sistema', ADMIN_NEGOCIO: 'Administrador del negocio', CLIENTE: 'Cliente (solo lectura)' };
+const ROL_PILL = {
+  ADMIN_SISTEMA: ['Admin del sistema', 'rp-admin'],
+  ADMIN_NEGOCIO: ['Comerciante', 'rp-negocio'],
+  CLIENTE: ['Cliente · Solo lectura', 'rp-cliente'],
+};
 
 function Layout({ children }) {
   const { usuario, salir } = useAuth();
   const nav = useNavigate();
+  const [pillTexto, pillClase] = ROL_PILL[usuario.rol] || [usuario.rol, ''];
   return (
     <div className="shell">
       <aside className="side">
         <div className="brand"><div className="logo">F</div>FiaMe</div>
+        <div className={`role-pill ${pillClase}`}>{pillTexto}</div>
         <nav className="nav">
           {MENU[usuario.rol].map(([grupo, items]) => (
             <div key={grupo}>
               <div className="grupo">{grupo}</div>
-              {items.map(([to, t]) => <NavLink key={to} to={to} end>{t}</NavLink>)}
+              {items.map(([to, t]) => <NavLink key={to} to={to} end={EXACTOS.has(to)}>{t}</NavLink>)}
             </div>
           ))}
         </nav>
@@ -74,7 +82,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/login/admin" element={<Login admin />} />
+      <Route path="/login/admin" element={<Navigate to="/login" replace />} />
       <Route path="/registro" element={<Registro />} />
       <Route path="/password" element={<Privada><CambiarPassword /></Privada>} />
       <Route path="/admin/tiendas" element={A(<Tiendas />)} />
@@ -105,6 +113,7 @@ function App() {
       <Route path="/mi/compras/:id" element={C(<MiCompra />)} />
       <Route path="/mi/pagos" element={C(<MisPagos />)} />
       <Route path="/mi/pagos/:id" element={C(<MiPago />)} />
+      <Route path="/mi/simular" element={C(<MiSimulador />)} />
       <Route path="*" element={<Navigate to={usuario ? INICIO[usuario.rol] : '/login'} replace />} />
     </Routes>
   );

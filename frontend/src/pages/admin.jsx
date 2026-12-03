@@ -30,24 +30,26 @@ export function Tiendas() {
           </Field>
         </div>
       </div>
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table>
-          <thead><tr><th>RUC</th><th>Nombre comercial</th><th>Giro</th><th>Administrador</th><th className="num">Clientes</th><th>Alta</th><Th id="estado">Estado</Th><Th id="acciones">Acciones</Th></tr></thead>
-          <tbody>
-            {lista.map((t) => (
-              <tr key={t.id}>
-                <td className="mono">{t.ruc}</td><td><b>{t.nombre_comercial}</b><div className="muted" style={{ fontSize: 12 }}>{t.razon_social}</div></td>
-                <td>{t.giro_negocio}</td><td>{t.usuario_admin}</td><td className="num">{t.clientes}</td><td>{fecha(t.fecha_alta)}</td>
-                <td>{t.activo ? <Badge tipo="b-ok">Activa</Badge> : <Badge tipo="b-bad">De baja</Badge>}{!t.activo && t.motivo_baja && <div className="muted" style={{ fontSize: 11.5, maxWidth: 180 }}>{t.motivo_baja}</div>}</td>
-                <td><div className="row" style={{ gap: 6 }}>
-                  <Link className="btn btn-light btn-sm" to={`/admin/tiendas/${t.id}`}>Editar</Link>
-                  {t.activo ? <button className="btn-danger btn-sm" onClick={() => setBaja(t)}>Dar de baja</button> : <button className="btn-light btn-sm" onClick={() => reactivar(t)}>Reactivar</button>}
-                </div></td>
-              </tr>
-            ))}
-            {lista.length === 0 && <tr><td colSpan={8} className="muted">No hay tiendas con ese criterio.</td></tr>}
-          </tbody>
-        </table>
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>RUC</th><th>Nombre comercial</th><th>Giro</th><th>Administrador</th><th className="num">Clientes</th><th>Alta</th><Th id="estado">Estado</Th><Th id="acciones">Acciones</Th></tr></thead>
+            <tbody>
+              {lista.map((t) => (
+                <tr key={t.id}>
+                  <td className="mono">{t.ruc}</td><td><b>{t.nombre_comercial}</b><div className="muted" style={{ fontSize: 12 }}>{t.razon_social}</div></td>
+                  <td>{t.giro_negocio}</td><td>{t.usuario_admin}</td><td className="num mono">{t.clientes}</td><td>{fecha(t.fecha_alta)}</td>
+                  <td>{t.activo ? <Badge tipo="b-ok">Activa</Badge> : <Badge tipo="b-bad">De baja</Badge>}{!t.activo && t.motivo_baja && <div className="muted" style={{ fontSize: 11.5, maxWidth: 180 }}>{t.motivo_baja}</div>}</td>
+                  <td><div className="row" style={{ gap: 6 }}>
+                    <Link className="btn btn-light btn-sm" to={`/admin/tiendas/${t.id}`}>Editar</Link>
+                    {t.activo ? <button className="btn-danger btn-sm" onClick={() => setBaja(t)}>Dar de baja</button> : <button className="btn-light btn-sm" onClick={() => reactivar(t)}>Reactivar</button>}
+                  </div></td>
+                </tr>
+              ))}
+              {lista.length === 0 && <tr><td colSpan={8} className="muted">No hay tiendas con ese criterio.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
       {baja && <BajaTienda tienda={baja} onClose={() => setBaja(null)} onOk={() => { setBaja(null); setMsg(`Tienda "${baja.nombre_comercial}" dada de baja.`); cargar(); }} />}
     </PantallaCtx.Provider>
@@ -67,7 +69,7 @@ export function BajaTienda({ tienda, onClose, onOk }) {
             <label className="check"><input type="checkbox" checked={f.v.confirmar} onChange={f.set('confirmar')} /> Entiendo que la tienda no podrá operar hasta que se reactive.</label>
           </Field>
           <Alerta tipo="bad">{f.error}</Alerta>
-          <div className="row"><span className="spacer" /><button className="btn-light" onClick={onClose}>Cancelar</button><button className="btn-primary" disabled={!f.v.confirmar} onClick={enviar}>Confirmar baja</button></div>
+          <div className="row"><span className="spacer" /><button className="btn-light" onClick={onClose}>Cancelar</button><button className="btn-danger-solid" disabled={!f.v.confirmar} onClick={enviar}>Confirmar baja</button></div>
         </div>
       </Modal>
     </PantallaCtx.Provider>
@@ -126,13 +128,18 @@ export function Auditoria({ admin = false }) {
   return (
     <PantallaCtx.Provider value="auditoria">
       <Encabezado titulo="Auditoría" sub="Todas las operaciones quedan registradas con su usuario, fecha y hora." />
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table>
-          <thead><tr><th>Fecha y hora</th><th>Usuario</th>{admin && <th>Tienda</th>}<Th id="accion">Acción</Th><th>Entidad</th><th>Detalle</th></tr></thead>
-          <tbody>{lista.map((a) => (
-            <tr key={a.id}><td>{fechaHora(a.fecha)}</td><td>{a.username}</td>{admin && <td>{a.nombre_comercial || '—'}</td>}<td><Badge tipo="b-info">{a.accion}</Badge></td><td>{a.entidad} #{a.entidad_id}</td><td className="muted" style={{ fontSize: 12 }}>{a.detalle ? Object.entries(a.detalle).map(([k, v]) => `${k}: ${v}`).join(' · ') : ''}</td></tr>
-          ))}</tbody>
-        </table>
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Fecha y hora</th><th>Usuario</th>{admin && <th>Tienda</th>}<Th id="accion">Acción</Th><th>Entidad</th><th>Detalle</th></tr></thead>
+            <tbody>
+              {lista.map((a) => (
+                <tr key={a.id}><td>{fechaHora(a.fecha)}</td><td>{a.username}</td>{admin && <td>{a.nombre_comercial || '—'}</td>}<td><Badge tipo="b-info">{a.accion}</Badge></td><td>{a.entidad} #{a.entidad_id}</td><td className="muted" style={{ fontSize: 12 }}>{a.detalle ? Object.entries(a.detalle).map(([k, v]) => `${k}: ${v}`).join(' · ') : ''}</td></tr>
+              ))}
+              {lista.length === 0 && <tr><td colSpan={admin ? 6 : 5} className="muted">No hay eventos de auditoría registrados.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </PantallaCtx.Provider>
   );

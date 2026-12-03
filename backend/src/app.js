@@ -8,6 +8,13 @@ const { autenticar, requiereRol } = require('./middleware/auth');
 const { ErrorNegocio } = require('./errores');
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '1mb' }));
 
@@ -32,6 +39,7 @@ app.use((err, req, res, next) => {
   if (err instanceof ErrorNegocio) return res.status(err.status).json({ error: err.message, campo: err.campo });
   if (err.code === '23505') return res.status(409).json({ error: 'El registro ya existe (dato duplicado)' });
   if (err.code === '23514') return res.status(400).json({ error: `Dato no válido (${err.constraint})` });
+  if (err.code === '22P02') return res.status(400).json({ error: 'Identificador o parámetro no válido' });
   if (err.message && /Fecha inválida|Capitalización inválida|tasa/.test(err.message)) return res.status(400).json({ error: err.message });
   console.error(err);
   return res.status(500).json({ error: 'Error interno del servidor' });

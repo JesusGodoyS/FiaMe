@@ -11,7 +11,11 @@ function leerSesion() {
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(leerSesion);
   const entrar = (token, u) => {
-    try { sessionStorage.setItem('fiame_token', token); sessionStorage.setItem('fiame_usuario', JSON.stringify(u)); } catch { /* sin almacenamiento */ }
+    try {
+      sessionStorage.removeItem('fiame_tienda');
+      sessionStorage.setItem('fiame_token', token);
+      sessionStorage.setItem('fiame_usuario', JSON.stringify(u));
+    } catch { /* sin almacenamiento */ }
     setUsuario(u);
   };
   const salir = () => { try { sessionStorage.clear(); } catch { /* sin almacenamiento */ } setUsuario(null); };

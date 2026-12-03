@@ -36,41 +36,54 @@ export function EstadoCuentaVista({ ec, acciones }) {
         </div>
         <div className="kpi">
           <div className="k">Total a pagar <Tip texto={ayuda('estadoCuenta', 'total')} /></div>
-          <div className="v" style={{ fontSize: 34 }}>{dinero(ec.total_exigible, ec.moneda)}</div>
+          <div className="v mono" style={{ fontSize: 34 }}>{dinero(ec.total_exigible, ec.moneda)}</div>
           <div className="s">El pago debe ser por el monto exacto.</div>
-          <div className="row mt" style={{ gap: 18, fontSize: 12 }}>
-            <div>Compras<br /><b>{dinero(ec.total_capital, ec.moneda)}</b></div><div>+ Intereses<br /><b>{dinero(ec.total_interes, ec.moneda)}</b></div>
-            <div>+ Vencido (capital e interés)<br /><b>{dinero(ec.total_vencido, ec.moneda)}</b></div><div>+ Mora<br /><b>{dinero(ec.total_mora, ec.moneda)}</b></div>
+          <div className="grid g2 mt" style={{ gap: '8px 14px', fontSize: 12 }}>
+            <div>Compras<br /><b className="mono">{dinero(ec.total_capital, ec.moneda)}</b></div>
+            <div>+ Intereses<br /><b className="mono">{dinero(ec.total_interes, ec.moneda)}</b></div>
+            <div>+ Vencido (cap. e int.)<br /><b className="mono">{dinero(ec.total_vencido, ec.moneda)}</b></div>
+            <div>+ Mora al corte<br /><b className="mono">{dinero(ec.total_mora, ec.moneda)}</b></div>
           </div>
         </div>
         <div className="kpi">
-          <div className="k">Fecha de pago <Tip texto={ayuda('estadoCuenta', 'fechaPago')} lado="der" /></div>
+          <div className="k">Fecha de pago <Tip texto={ayuda('estadoCuenta', 'fechaPago')} lado="arriba" /></div>
           <div className="v" style={{ fontSize: 28, color: 'var(--ink)' }}>{fecha(ec.fecha_pago_esperada)}</div>
-          <div className="s">{ec.estado === 'PAGADO' ? 'Cancelado' : restantes >= 0 ? (restantes === 1 ? 'Falta 1 día para el vencimiento' : `Faltan ${restantes} días para el vencimiento`) : (restantes === -1 ? 'Vencido hace 1 día' : `Vencido hace ${-restantes} días`)}</div>
+          <div className="s" style={ec.estado !== 'PAGADO' && restantes < 0 ? { color: 'var(--bad)', fontWeight: 600 } : undefined}>
+            {ec.estado === 'PAGADO' ? 'Cancelado' : restantes >= 0 ? (restantes === 1 ? 'Falta 1 día para el vencimiento' : `Faltan ${restantes} días para el vencimiento`) : (restantes === -1 ? 'Vencido hace 1 día' : `Vencido hace ${-restantes} días`)}
+          </div>
           <div className="mt">{acciones}</div>
         </div>
       </div>
+      {ec.estado !== 'PAGADO' && restantes < 0 && (
+        <div className="mt">
+          <Alerta tipo="warn">
+            Estado de cuenta vencido hace {-restantes} día(s): el total de <b>{dinero(ec.total_exigible, ec.moneda)}</b> corresponde a la liquidación emitida al corte. Al pagar hoy se adicionará interés moratorio diario según la tasa moratoria pactada en cada compra.
+          </Alerta>
+        </div>
+      )}
       <div className="card mt">
-        <h3 className="row" style={{ gap: 6 }}>¿Cómo se aplica el pago? <Tip texto={ayuda('estadoCuenta', 'prelacion')} /></h3>
+        <h3 className="row" style={{ gap: 6 }}>¿Cómo se aplica el pago? (Art. 1257° C.C.) <Tip texto={ayuda('estadoCuenta', 'prelacion')} /></h3>
         <div className="prel">
-          <div><span className="n n1">1.º</span><span>Interés por atraso<br /><b>{dinero(ec.total_mora, ec.moneda)}</b></span></div>
-          <div><span className="n n2">2.º</span><span>Interés del crédito<br /><b>{dinero(interesTotal, ec.moneda)}</b></span></div>
-          <div><span className="n n3">3.º</span><span>Monto de las compras<br /><b>{dinero(capitalTotal, ec.moneda)}</b></span></div>
+          <div><span className="n n1">1.º</span><span>Interés por atraso <small className="muted">(moratorio)</small><br /><b className="mono">{dinero(ec.total_mora, ec.moneda)}</b></span></div>
+          <div><span className="n n2">2.º</span><span>Interés del crédito <small className="muted">(compensatorio)</small><br /><b className="mono">{dinero(interesTotal, ec.moneda)}</b></span></div>
+          <div><span className="n n3">3.º</span><span>Monto de las compras <small className="muted">(capital)</small><br /><b className="mono">{dinero(capitalTotal, ec.moneda)}</b></span></div>
         </div>
       </div>
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card" style={{ padding: 0 }}>
         <h3 style={{ padding: '16px 18px 0' }}>Detalle del ciclo <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>· compras y cuotas que vencen en esta fecha de pago, ordenadas por fecha</span></h3>
-        <table>
-          <thead><tr><Th id="fecha">Fecha</Th><Th id="concepto">Concepto</Th><Th id="tipo">Tipo</Th><Th id="dias" num>Días</Th><Th id="compra" num>Compra</Th><Th id="interes" num>Interés</Th><Th id="totalFila" num>Total</Th></tr></thead>
-          <tbody>
-            {filas.map((f) => (
-              <tr key={f.key}><td>{fecha(f.fecha)}</td><td>{f.concepto}</td><td><Badge tipo={f.cls}>{f.tipo}</Badge></td><td className="num">{f.dias === 30 && f.tipo === 'Cuota' ? '30*' : f.dias}</td>
-                <td className="num">{f.compra}</td><td className="num">{f.interes}</td><td className="num"><b>{f.total}</b></td></tr>
-            ))}
-            <tr className="total"><td colSpan={4}>TOTAL A PAGAR AL {fecha(ec.fecha_pago_esperada)}</td><td className="num">{dinero(capitalTotal, ec.moneda)}</td><td className="num">{dinero(interesTotal, ec.moneda)}</td><td className="num">{dinero(ec.total_exigible, ec.moneda)}</td></tr>
-          </tbody>
-        </table>
-        <p className="muted" style={{ padding: '0 18px 14px', fontSize: 12 }}>El interés de las compras a fin de mes se cuenta por los días desde la compra hasta la fecha de pago; el de las cuotas, por el mes comercial de 30 días (*). Si se paga después del {fecha(ec.fecha_pago_esperada)} se agrega el interés por atraso con la tasa moratoria pactada en cada compra.</p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><Th id="fecha">Fecha</Th><Th id="concepto">Concepto</Th><Th id="tipo">Tipo</Th><Th id="dias" num>Días</Th><Th id="compra" num>Compra</Th><Th id="interes" num>Interés</Th><Th id="totalFila" num>Total</Th></tr></thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.key}><td>{fecha(f.fecha)}</td><td>{f.concepto}</td><td><Badge tipo={f.cls}>{f.tipo}</Badge></td><td className="num mono">{f.dias === 30 && f.tipo === 'Cuota' ? '30*' : f.dias}</td>
+                  <td className="num mono">{f.compra}</td><td className="num mono">{f.interes}</td><td className="num mono"><b>{f.total}</b></td></tr>
+              ))}
+              <tr className="total"><td colSpan={4}>TOTAL A PAGAR AL {fecha(ec.fecha_pago_esperada)}</td><td className="num mono">{dinero(capitalTotal, ec.moneda)}</td><td className="num mono">{dinero(interesTotal, ec.moneda)}</td><td className="num mono">{dinero(ec.total_exigible, ec.moneda)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ padding: '10px 18px 14px', margin: 0, fontSize: 12 }}>El interés de las compras a fin de mes se cuenta por los días desde la compra hasta la fecha de pago; el de las cuotas, por el mes comercial de 30 días (*). Si se paga después del {fecha(ec.fecha_pago_esperada)} se agrega el interés por atraso con la tasa moratoria pactada en cada compra.</p>
       </div>
     </PantallaCtx.Provider>
   );
@@ -80,11 +93,14 @@ export function EstadoCuentaVista({ ec, acciones }) {
 export function EstadoCuentaDetalle() {
   const { id } = useParams();
   const [ec, setEc] = useState(null);
-  useEffect(() => { get(`/estados-cuenta/${id}`).then(setEc); }, [id]);
-  if (!ec) return null;
+  const [error, setError] = useState('');
+  useEffect(() => { setError(''); get(`/estados-cuenta/${id}`).then(setEc).catch((e) => setError(e.message)); }, [id]);
+  if (error) return <Alerta tipo="bad">{error}</Alerta>;
+  if (!ec) return <div className="card muted">Cargando estado de cuenta…</div>;
   return (
     <PantallaCtx.Provider value="estadoCuenta">
       <Encabezado titulo="Estado de cuenta" sub={`Ciclo con corte al ${fecha(ec.fecha_corte)} · liquidación con intereses por los días hasta la fecha de pago.`}>
+        <Link className="btn btn-light" to="/negocio/estados">← Volver</Link>
         <button className="btn-light" onClick={() => window.print()}>Descargar PDF</button>
         {ec.estado !== 'PAGADO' && <Link className="btn btn-primary" to={`/negocio/pago?cliente=${ec.cliente_id}`}>Registrar pago</Link>}
       </Encabezado>
@@ -98,22 +114,31 @@ export function EstadosCuenta() {
   const [lista, setLista] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [cliente, setCliente] = useState('');
+  const [cargando, setCargando] = useState(true);
   const nav = useNavigate();
-  useEffect(() => { get('/clientes').then(setClientes); }, []);
-  useEffect(() => { get(`/estados-cuenta${cliente ? `?clienteId=${cliente}` : ''}`).then(setLista); }, [cliente]);
+  useEffect(() => { get('/clientes').then(setClientes).catch(() => {}); }, []);
+  useEffect(() => {
+    setCargando(true);
+    get(`/estados-cuenta${cliente ? `?clienteId=${cliente}` : ''}`).then(setLista).catch(() => setLista([])).finally(() => setCargando(false));
+  }, [cliente]);
   return (
     <PantallaCtx.Provider value="estados">
       <Encabezado titulo="Estados de cuenta" sub="Listados de pago generados en cada fecha de corte." />
       <div className="card"><div className="grid g3">
         <Field id="cliente" label="Cliente"><select id="cliente" value={cliente} onChange={(e) => setCliente(e.target.value)}><option value="">Todos</option>{clientes.map((c) => <option key={c.id} value={c.id}>{c.apellidos}, {c.nombres}</option>)}</select></Field>
       </div></div>
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table><thead><tr><th>Corte</th><th>Fecha de pago</th><th>Cliente</th><th className="num">Compras</th><th className="num">Intereses</th><th className="num">Vencido + mora</th><Th id="total" num>Total</Th><Th id="estado">Estado</Th></tr></thead>
-          <tbody>{lista.map((e) => (
-            <tr key={e.id} className="clic" onClick={() => nav(`/negocio/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td>{e.apellidos}, {e.nombres}</td><td className="num">{e.total_capital}</td><td className="num">{e.total_interes}</td>
-              <td className="num">{(Number(e.total_vencido) + Number(e.total_mora)).toFixed(2)}</td><td className="num"><b>{dinero(e.total_exigible, e.moneda)}</b></td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>
-          ))}</tbody>
-        </table>
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
+          <table><thead><tr><th>Corte</th><th>Fecha de pago</th><th>Cliente</th><th className="num">Compras</th><th className="num">Intereses</th><th className="num">Vencido + mora</th><Th id="total" num>Total</Th><Th id="estado">Estado</Th></tr></thead>
+            <tbody>
+              {lista.map((e) => (
+                <tr key={e.id} className="clic" onClick={() => nav(`/negocio/estados/${e.id}`)}><td>{fecha(e.fecha_corte)}</td><td>{fecha(e.fecha_pago_esperada)}</td><td>{e.apellidos}, {e.nombres}</td><td className="num mono">{e.total_capital}</td><td className="num mono">{e.total_interes}</td>
+                  <td className="num mono">{(Number(e.total_vencido) + Number(e.total_mora)).toFixed(2)}</td><td className="num mono"><b>{dinero(e.total_exigible, e.moneda)}</b></td><td><Badge tipo={e.estado === 'PAGADO' ? 'b-ok' : 'b-warn'}>{e.estado === 'PAGADO' ? 'Pagado' : 'Pendiente'}</Badge></td></tr>
+              ))}
+              {!cargando && lista.length === 0 && <tr><td colSpan={8} className="muted">No hay estados de cuenta registrados con ese filtro.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </PantallaCtx.Provider>
   );

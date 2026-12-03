@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { get, post, put } from '../api';
 import { dinero, fecha, pct, SITUACION, hoyISO, tipoTasaTexto, MODALIDAD } from '../formato';
 import { teaDesde, temDesde } from '../tasas';
@@ -7,11 +7,17 @@ import { Field, PantallaCtx, Encabezado, Alerta, Badge, Modal, Th, Dato, useForm
 
 /** C1. Clientes de la tienda. */
 export function Clientes() {
+  const [params] = useSearchParams();
   const [q, setQ] = useState('');
-  const [situacion, setSituacion] = useState('TODAS');
+  const [situacion, setSituacion] = useState(params.get('situacion') || 'TODAS');
   const [lista, setLista] = useState([]);
+  const [cargando, setCargando] = useState(true);
   const nav = useNavigate();
-  useEffect(() => { get(`/clientes?q=${encodeURIComponent(q)}&situacion=${situacion}&fecha=${hoyISO()}`).then(setLista); }, [q, situacion]);
+  useEffect(() => {
+    setCargando(true);
+    get(`/clientes?q=${encodeURIComponent(q)}&situacion=${situacion}&fecha=${hoyISO()}`)
+      .then(setLista).catch(() => setLista([])).finally(() => setCargando(false));
+  }, [q, situacion]);
   return (
     <PantallaCtx.Provider value="clientes">
       <Encabezado titulo="Clientes" sub="Vecinos a los que tu tienda les fía y su situación de crédito.">
@@ -20,31 +26,33 @@ export function Clientes() {
       <div className="card">
         <div className="grid g3">
           <Field id="q" label="Buscar" className="span2"><input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="DNI o nombre" /></Field>
-          <Field id="situacion" label="Situación" tipLado="der">
+          <Field id="situacion" label="Situación" tipLado="lejos-izq">
             <select id="situacion" value={situacion} onChange={(e) => setSituacion(e.target.value)}>
               <option value="TODAS">Todas</option>{Object.entries(SITUACION).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}
             </select>
           </Field>
         </div>
       </div>
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table>
-          <thead><tr><th>DNI</th><th>Cliente</th><th>Tasa pactada</th><th>Corte / pago</th><th className="num">Límite</th><Th id="disponible" num>Disponible</Th><Th id="situacion">Situación</Th></tr></thead>
-          <tbody>
-            {lista.map((c) => {
-              const [t, cls] = SITUACION[c.resumen.situacion];
-              return (
-                <tr key={c.id} className="clic" onClick={() => nav(`/negocio/clientes/${c.id}`)}>
-                  <td className="mono">{c.dni}</td><td><b>{c.apellidos}, {c.nombres}</b><div className="muted" style={{ fontSize: 12 }}>{c.telefono || ''}</div></td>
-                  <td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td>Día {c.dia_corte} / día {c.dia_pago}</td>
-                  <td className="num">{dinero(c.limite_credito, c.moneda)}</td><td className="num"><b>{dinero(c.resumen.disponible, c.moneda)}</b></td>
-                  <td><Badge tipo={cls}>{t}</Badge></td>
-                </tr>
-              );
-            })}
-            {lista.length === 0 && <tr><td colSpan={7} className="muted">No hay clientes con ese criterio.</td></tr>}
-          </tbody>
-        </table>
+      <div className="card" style={{ padding: 0 }}>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>DNI</th><th>Cliente</th><th>Tasa pactada</th><th>Corte / pago</th><th className="num">Límite</th><Th id="disponible" num>Disponible</Th><Th id="situacion">Situación</Th></tr></thead>
+            <tbody>
+              {lista.map((c) => {
+                const [t, cls] = SITUACION[c.resumen.situacion];
+                return (
+                  <tr key={c.id} className="clic" onClick={() => nav(`/negocio/clientes/${c.id}`)}>
+                    <td className="mono">{c.dni}</td><td><b>{c.apellidos}, {c.nombres}</b><div className="muted" style={{ fontSize: 12 }}>{c.telefono || ''}</div></td>
+                    <td>{tipoTasaTexto(c.tipo_tasa, c.tasa_interes, c.cap_dias)}</td><td>Día {c.dia_corte} / día {c.dia_pago}</td>
+                    <td className="num mono">{dinero(c.limite_credito, c.moneda)}</td><td className="num mono"><b>{dinero(c.resumen.disponible, c.moneda)}</b></td>
+                    <td><Badge tipo={cls}>{t}</Badge></td>
+                  </tr>
+                );
+              })}
+              {!cargando && lista.length === 0 && <tr><td colSpan={7} className="muted">No hay clientes con ese criterio.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </div>
     </PantallaCtx.Provider>
   );
@@ -196,7 +204,7 @@ function BajaCliente({ id, onClose, onOk }) {
         <Alerta tipo="warn">Solo se puede dar de baja a un cliente sin deuda pendiente.</Alerta>
         <Field id="motivo" label="Motivo" requerido error={f.errores.motivo}><textarea id="motivo" rows={3} value={f.v.motivo} onChange={f.set('motivo')} /></Field>
         <Alerta tipo="bad">{f.error}</Alerta>
-        <div className="row"><span className="spacer" /><button className="btn-light" onClick={onClose}>Cancelar</button><button className="btn-primary" onClick={enviar}>Confirmar baja</button></div>
+        <div className="row"><span className="spacer" /><button className="btn-light" onClick={onClose}>Cancelar</button><button className="btn-danger-solid" onClick={enviar}>Confirmar baja</button></div>
       </div>
     </Modal>
   );

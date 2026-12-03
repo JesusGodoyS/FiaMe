@@ -8,9 +8,8 @@ const DIR = process.env.CAPTURAS || path.join(__dirname, '..', '..', 'docs', 'ca
 const shot = (page, nombre, full = true) => page.screenshot({ path: path.join(DIR, `${nombre}.png`), fullPage: full });
 const tip = async (page, campo) => { await page.locator(`[data-campo="${campo}"] .tip`).first().hover(); await page.waitForTimeout(300); };
 
-async function login(page, usuario, clave, perfil = 'Comerciante') {
+async function login(page, usuario, clave) {
   await page.goto('/login');
-  if (perfil) await page.getByRole('radio', { name: perfil }).click();
   await page.fill('#username', usuario);
   await page.fill('#password', clave);
   await page.getByRole('button', { name: 'Acceder al sistema' }).click();
@@ -30,10 +29,11 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00-05:00'));
 });
 
-test('01 Login: perfiles, enlace de registro, contraseña incorrecta y ayuda contextual', async ({ page }) => {
+test('01 Login unificado: detección automática de perfil, registro, error y ayuda contextual', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('link', { name: 'Inscríbete aquí' })).toBeVisible();
-  await tip(page, 'perfil');
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await tip(page, 'username');
   await shot(page, '01_login', false);
   await page.fill('#username', 'rosa.bodega');
   await page.fill('#password', 'incorrecta');
@@ -43,8 +43,9 @@ test('01 Login: perfiles, enlace de registro, contraseña incorrecta y ayuda con
   await shot(page, '02_login_ayuda', false);
 });
 
-test('02 Administrador del sistema: alta y baja de tienda', async ({ page }) => {
+test('02 Administrador del sistema: redirección /login/admin, alta y baja de tienda', async ({ page }) => {
   await page.goto('/login/admin');
+  await expect(page).toHaveURL(/\/login$/);
   await page.fill('#username', 'admin');
   await page.fill('#password', 'Admin2026!');
   await page.getByRole('button', { name: 'Acceder al sistema' }).click();
@@ -244,12 +245,14 @@ test('08 Corte del 20/11: listados de pago e ítem de intereses por mora', async
   await shot(page, '26_panel_ayuda', false);
 });
 
-test('09 Vista del cliente (solo lectura) en dos tiendas', async ({ page }) => {
-  await login(page, 'carlos.ruiz', 'Cliente2026!', 'Cliente');
+test('09 Vista del cliente (solo lectura) en dos tiendas y simulador referencial', async ({ page }) => {
+  await login(page, 'carlos.ruiz', 'Cliente2026!');
   await expect(page.getByRole('heading', { name: 'Hola, Carlos' })).toBeVisible();
+  await expect(page.getByText('Portal de consulta · Solo lectura')).toBeVisible();
   await expect(page.locator('#tienda option')).toHaveCount(2);
   await opcion(page, '#tienda', 'Bodega Doña Rosa');
   await expect(page.getByText('S/ 392.36')).toBeVisible();
+  await expect(page.getByText(/¿Cómo funciona tu crédito en Bodega Doña Rosa/)).toBeVisible();
   await tip(page, 'tienda');
   await shot(page, '27_cliente_resumen', false);
   await page.getByRole('link', { name: 'Ver detalle' }).click();
@@ -258,9 +261,24 @@ test('09 Vista del cliente (solo lectura) en dos tiendas', async ({ page }) => {
   await shot(page, '28_cliente_estado_cuenta');
   await menu(page, 'Mis compras').click();
   await shot(page, '29_cliente_compras', false);
+  // Abrir detalle de compra del cliente: muestra TCEA anual y NO expone VAN del comercio
+  await page.locator('tbody tr.clic').first().click();
+  await expect(page.getByText('TCEA anual')).toBeVisible();
+  await expect(page.getByText(/VAN \(COK/)).toHaveCount(0);
   await menu(page, 'Mis pagos').click();
   await expect(page.getByText('S/ 522.85')).toBeVisible();
   await shot(page, '30_cliente_pagos', false);
+  // Simulador referencial solo lectura (no genera deuda)
+  await menu(page, 'Simular compra').click();
+  await expect(page.getByText(/Simulación referencial:/)).toBeVisible();
+  await opcion(page, '#producto', 'LIC-500 · Licuadora 1.25 L · S/ 199.00');
+  await page.getByRole('button', { name: '+ Añadir producto' }).click();
+  await expect(page.getByText('Resultado referencial de la simulación')).toBeVisible();
+  await expect(page.getByText('TCEA anual (7 dec.)')).toBeVisible();
+  await expect(page.getByText('TOTAL CRONOGRAMA')).toBeVisible();
+  await expect(page.getByText(/VAN \(COK/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Confirmar/ })).toHaveCount(0);
+  await shot(page, '31_cliente_simulador');
   // el cliente no puede entrar a pantallas del comerciante
   await page.goto('/negocio/clientes');
   await expect(page).toHaveURL(/\/mi$/);

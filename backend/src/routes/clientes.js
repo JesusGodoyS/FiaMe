@@ -48,16 +48,38 @@ function datosCliente(b) {
 router.get('/', async (req, res, next) => {
   try {
     const q = `%${(req.query.q || '').trim()}%`;
+    const fecha = req.query.fecha || F.hoy();
     const { rows } = await query(
       `SELECT c.*, cc.id AS cuenta_id, cc.moneda, cc.limite_credito, cc.max_meses, cc.tipo_tasa, cc.tasa_interes, cc.cap_dias,
               cc.tipo_tasa_mora, cc.tasa_mora, cc.cap_dias_mora, cc.dia_corte, to_char(cc.hora_corte,'HH24:MI') AS hora_corte,
-              cc.dia_pago, cc.estado AS estado_cuenta
+              cc.dia_pago, cc.estado AS estado_cuenta,
+              COALESCE((SELECT SUM(q.amortizacion) FROM cronograma_cuotas q JOIN compra cp ON cp.id = q.compra_id
+                         WHERE cp.cuenta_credito_id = cc.id AND q.estado = 'PENDIENTE'), 0) AS _usado,
+              EXISTS(SELECT 1 FROM cronograma_cuotas q JOIN compra cp ON cp.id = q.compra_id
+                      WHERE cp.cuenta_credito_id = cc.id AND q.estado = 'PENDIENTE' AND q.fecha_vencimiento < $3) AS _en_mora
          FROM cliente c JOIN cuenta_credito cc ON cc.cliente_id = c.id
         WHERE c.tienda_id = $1 AND (c.dni ILIKE $2 OR (c.nombres || ' ' || c.apellidos) ILIKE $2)
-        ORDER BY c.activo DESC, c.apellidos, c.nombres`, [req.usuario.tiendaId, q]);
-    const fecha = req.query.fecha || F.hoy();
-    const out = [];
-    for (const c of rows) out.push({ ...c, resumen: await resumenLinea({ query }, c, fecha) });
+        ORDER BY c.activo DESC, c.apellidos, c.nombres`, [req.usuario.tiendaId, q, fecha]);
+    const out = rows.map(({ _usado, _en_mora, ...c }) => {
+      const usado = M.r2(_usado);
+      const enMora = Boolean(_en_mora);
+      const tasas = M.convertirTasas(c.tipo_tasa, c.tasa_interes, M.BASE_ANIO, c.cap_dias);
+      const tasasMora = M.convertirTasas(c.tipo_tasa_mora, c.tasa_mora, M.BASE_ANIO, c.cap_dias_mora);
+      return {
+        ...c,
+        resumen: {
+          limite: M.r2(c.limite_credito).toFixed(2),
+          utilizado: usado.toFixed(2),
+          disponible: M.r2(M.D(c.limite_credito).minus(usado)).toFixed(2),
+          enMora,
+          situacion: !c.activo ? 'DE_BAJA' : c.estado_cuenta === 'BLOQUEADA' ? 'BLOQUEADA' : enMora ? 'EN_MORA' : 'AL_DIA',
+          tea: tasas.TEA.toFixed(7),
+          tem: tasas.TEM.toFixed(7),
+          ted: tasas.TED.toFixed(7),
+          teaMora: tasasMora.TEA.toFixed(7),
+        },
+      };
+    });
     const filtro = req.query.situacion || 'TODAS';
     res.json(filtro === 'TODAS' ? out : out.filter((c) => c.resumen.situacion === filtro));
   } catch (e) { next(e); }
