@@ -35,12 +35,16 @@ export default function Registro() {
   const E = f.errores;
   return (
     <PantallaCtx.Provider value="registro">
-      <div className="login-wrap" style={{ alignItems: 'flex-start', paddingTop: 28, paddingBottom: 28 }}>
+      <div className="login-wrap" style={{ alignItems: 'flex-start', paddingTop: 28, paddingBottom: 36 }}>
         <div style={{ width: 'min(920px, 100%)' }}>
-          <div className="row" style={{ marginBottom: 16 }}>
-            <div className="brand" style={{ margin: 0, color: 'var(--primary)' }}><div className="logo">F</div>FiaMe</div>
+          <div className="row" style={{ marginBottom: 18 }}>
+            <Link to="/" className="brand" style={{ margin: 0, color: 'var(--primary)' }}><div className="logo" style={{ border: '1px solid #d7e4ef' }}>F</div>FiaMe</Link>
             <span className="spacer" />
-            <Link className="btn btn-light btn-sm" to="/login">Volver a iniciar sesión</Link>
+            <div className="auth-tabs auth-tabs-sm" role="tablist" aria-label="Acceso">
+              <Link to="/login" className="auth-tab">Iniciar sesión</Link>
+              <span className="auth-tab on" aria-current="page">Inscribir comercio</span>
+            </div>
+            <Link className="btn btn-light btn-sm" to="/">← Inicio</Link>
             <BotonAyuda />
           </div>
           <form onSubmit={enviar}>

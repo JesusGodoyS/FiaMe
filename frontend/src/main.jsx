@@ -7,6 +7,7 @@ import '@fontsource/plus-jakarta-sans/600.css';
 import '@fontsource/plus-jakarta-sans/700.css';
 import '@fontsource/plus-jakarta-sans/800.css';
 import './styles.css';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Registro from './pages/Registro';
 import { Tiendas, TiendaForm, Auditoria } from './pages/admin';
@@ -81,6 +82,7 @@ function App() {
   const C = (el) => <Privada rol="CLIENTE">{el}</Privada>;
   return (
     <Routes>
+      <Route path="/" element={usuario ? <Navigate to={INICIO[usuario.rol]} replace /> : <Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/login/admin" element={<Navigate to="/login" replace />} />
       <Route path="/registro" element={<Registro />} />

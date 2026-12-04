@@ -29,11 +29,21 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00-05:00'));
 });
 
-test('01 Login unificado: detección automática de perfil, registro, error y ayuda contextual', async ({ page }) => {
-  await page.goto('/login');
+test('01 Portada SaaS y login unificado 50/50: módulos, acceso, error y ayuda contextual', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Tu cuaderno de fiado/ })).toBeVisible();
+  await shot(page, '00_landing', false);
+  await page.locator('#modulos').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: /Venta al crédito/ }).click();
+  await expect(page.getByText('TOTAL CRONOGRAMA')).toBeVisible();
+  await page.getByRole('button', { name: /Resumen y flujo/ }).click();
+  await shot(page, '00_landing_modulos', false);
+  await page.getByRole('banner').getByRole('link', { name: 'Ingresar' }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('link', { name: 'Inscríbete aquí' })).toBeVisible();
   await expect(page.getByRole('radio')).toHaveCount(0);
-  await tip(page, 'username');
+  await page.locator('.login-foot .tip').first().hover();
+  await page.waitForTimeout(300);
   await shot(page, '01_login', false);
   await page.fill('#username', 'rosa.bodega');
   await page.fill('#password', 'incorrecta');
