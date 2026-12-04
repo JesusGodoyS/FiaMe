@@ -16,7 +16,9 @@ Trabajo final de **SI642 Finanzas e Ingeniería Económica** (UPC, ciclo 2026-20
 | Cálculo financiero | `decimal.js` (aritmética decimal exacta, sin punto flotante) |
 | Seguridad | Contraseñas con bcrypt, sesión con JWT, control de acceso por rol (RBAC), aislamiento por tienda |
 | Pruebas | `node:test` + Supertest (unitarias e integración), Playwright (E2E en Chrome) |
-| Despliegue | Docker / Docker Compose; guía para Render + Neon |
+| Despliegue | Docker / Docker Compose; producción en Microsoft Azure (Container Apps + PostgreSQL 16) |
+
+**Aplicación en producción (Azure):** <https://fiame-app.gentleisland-48c585b9.chilecentral.azurecontainerapps.io>
 
 ## Estructura
 
@@ -32,10 +34,11 @@ fiame/
 │   ├── src/routes/            Endpoints por perfil (admin, productos, clientes, operaciones, mi)
 │   └── test/                  motor.test.js (casos 1-3) y api.test.js (reglas de negocio)
 ├── frontend/src/
-│   ├── ayuda.js               Textos de ayuda de TODOS los campos de TODAS las pantallas
+│   ├── ayuda.js               Textos de ayuda de TODOS los campos de TODAS las pantallas (166 ayudas)
 │   ├── ui/ui.jsx              Campo con ⓘ + tooltip + texto de ayuda; botón "?" por pantalla
-│   └── pages/                 Pantallas por perfil
+│   └── pages/                 Portada SaaS (Landing.jsx), login unificado (Login.jsx) y vistas por perfil
 ├── e2e/tests/fiame.spec.js    Recorrido completo en el navegador + capturas
+├── docs/FiaMe_casos_prueba.xlsx  Verificación en Excel de los 3 casos y evaluación económica
 ├── docs/capturas/             Capturas reales de la app (usadas en el informe)
 ├── Dockerfile, docker-compose.yml
 └── README.md
@@ -79,12 +82,14 @@ Para servir todo desde el puerto 4000: `cd frontend && npm run build`, y luego `
 
 ## Usuarios de demostración
 
+El inicio de sesión (`/login`) es **unificado**: basta ingresar usuario y contraseña, y FiaMe detecta automáticamente el perfil correspondiente.
+
 | Usuario | Contraseña | Perfil | Uso |
 |---|---|---|---|
-| `admin` | `Admin2026!` | Administrador del sistema | Alta y baja de tiendas (entrar por "Administrador de plataforma") |
-| `rosa.bodega` | `Rosa2026!` | Administrador del negocio | Bodega Doña Rosa (perfil Comerciante) |
+| `admin` | `Admin2026!` | Administrador del sistema | Alta y baja de tiendas y auditoría global |
+| `rosa.bodega` | `Rosa2026!` | Administrador del negocio | Bodega Doña Rosa (comercio demostrativo principal) |
 | `panaderia.sm` | `Pan2026!` | Administrador del negocio | Panadería San Martín |
-| `juan.perez` | `Cliente2026!` | Cliente | Caso 1 |
+| `juan.perez` | `Cliente2026!` | Cliente | Caso 1 (consulta de cuenta y simulador referencial) |
 | `carlos.ruiz` | `Cliente2026!` | Cliente | Caso 2 (compra en las dos tiendas) |
 | `maria.quispe` | `Cliente2026!` | Cliente | Caso 3 |
 
@@ -93,7 +98,7 @@ Para servir todo desde el puerto 4000: `cd frontend && npm run build`, y luego `
 ```bash
 # Unitarias + integración (requiere PostgreSQL y la base fiame_test)
 psql -U postgres -c "CREATE DATABASE fiame_test OWNER fiame;"
-cd backend && npm test                 # 19 pruebas (6 unitarias + 13 integración)
+cd backend && npm test                 # 20 pruebas (6 unitarias + 14 integración)
 
 # E2E en el navegador (con la app corriendo en :4000 y los datos en modo e2e)
 cd backend && npm run seed -- --e2e
@@ -108,13 +113,13 @@ Resultados verificados al céntimo:
 | 2 | 1 compra en cuotas + 4 a fin de mes (una después del corte); pago 5 días tarde | Listado 520.62 (34/21/14/7 días) · mora 2.23 · pago 522.85 |
 | 3 | TEA 20 %, mora TNA 5 % cap. diaria | TEM 0.0153095 · cuota 345.51 · mora 0.24 · pago 345.75 |
 
-## Despliegue gratuito (Render + Neon), unos 30 minutos
+## Despliegue en la nube (Microsoft Azure)
 
-1. Sube el proyecto a GitHub.
-2. En <https://neon.tech> crea un proyecto PostgreSQL y copia la *connection string*.
-3. En <https://render.com> elige **New → Web Service**, conecta el repositorio y selecciona **Docker**.
-4. Configura las variables de entorno: `DATABASE_URL` (la de Neon), `DATABASE_SSL=true`, `JWT_SECRET` (un texto largo y secreto) y `DEMO=true`.
-5. Al terminar el build, abre la URL pública. El primer arranque crea las tablas y carga la demo.
+La instancia productiva se ejecuta en **Azure Container Apps** (imagen Docker única desde Azure Container Registry) conectada por SSL a **Azure Database for PostgreSQL 16 (Flexible Server)** en región `chilecentral`:
+
+- **URL pública:** <https://fiame-app.gentleisland-48c585b9.chilecentral.azurecontainerapps.io>
+- **Variables requeridas en la nube:** `DATABASE_URL`, `DATABASE_SSL=true`, `JWT_SECRET`, `DEMO=true`, `TZ=America/Lima`.
+- En el primer arranque, `node db/init.js` crea el esquema relacional y carga los datos demostrativos automáticamente.
 
 ## Reglas del enunciado y dónde se implementan
 

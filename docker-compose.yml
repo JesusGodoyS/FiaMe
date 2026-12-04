@@ -7,6 +7,7 @@ services:
       POSTGRES_USER: fiame
       POSTGRES_PASSWORD: fiame
       POSTGRES_DB: fiame
+      TZ: America/Lima
     volumes:
       - fiame-datos:/var/lib/postgresql/data
     healthcheck:
@@ -22,6 +23,7 @@ services:
       DATABASE_URL: postgres://fiame:fiame@db:5432/fiame
       JWT_SECRET: cambia-este-secreto
       DEMO: "true"
+      TZ: America/Lima
     ports:
       - "4000:4000"
 volumes:
